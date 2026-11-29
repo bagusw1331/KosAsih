@@ -7,9 +7,7 @@ import '../logic/payment_verify_bloc/payment_verify_event.dart';
 import '../logic/payment_verify_bloc/payment_verify_state.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
-import 'dashboard_pemilik_page.dart';
-import 'komplain_fasilitas_page.dart';
-import 'menu_kelola_page.dart';
+import '../widgets/kosasih_bottom_nav.dart';
 import 'papan_pengumuman_page.dart';
 
 /// Halaman Verifikasi Bukti Pembayaran (mode Pemilik).
@@ -31,23 +29,6 @@ class _VerifikasiPembayaranPageState extends State<VerifikasiPembayaranPage> {
   void initState() {
     super.initState();
     context.read<PaymentVerifyBloc>().add(const PaymentVerificationRequested());
-  }
-
-  void _onNavTap(BuildContext context, int index) {
-    if (index == 1) return;
-    switch (index) {
-      case 0:
-        Navigator.of(context)
-            .pushReplacementNamed(DashboardPemilikPage.routeName);
-      case 2:
-        Navigator.of(context)
-            .pushReplacementNamed(KomplainFasilitasPage.routeName);
-      case 3:
-        Navigator.of(context)
-            .pushReplacementNamed(PapanPengumumanPage.routeName);
-      case 4:
-        Navigator.of(context).pushReplacementNamed(MenuKelolaPage.routeName);
-    }
   }
 
   String _formatRupiah(int nominal) {
@@ -793,44 +774,10 @@ class _VerifikasiPembayaranPageState extends State<VerifikasiPembayaranPage> {
                     ),
                   ),
                 ),
-          bottomNavigationBar: BottomNavigationBar(
+          bottomNavigationBar: PemilikBottomNav(
             currentIndex: 1,
-            onTap: (index) => _onNavTap(context, index),
-            type: BottomNavigationBarType.fixed,
-            selectedItemColor: const Color(0xFF1545C7),
-            unselectedItemColor: const Color(0xFF64748B),
-            selectedFontSize: 11,
-            unselectedFontSize: 11,
-            items: [
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.home_outlined),
-                label: 'Beranda',
-              ),
-              BottomNavigationBarItem(
-                icon: Badge(
-                  isLabelVisible: jumlahMenunggu > 0,
-                  label: Text(badgeMenunggu),
-                  child: const Icon(Icons.verified_user),
-                ),
-                label: 'Verifikasi',
-              ),
-              BottomNavigationBarItem(
-                icon: Badge(
-                  isLabelVisible: komplainAktif > 0,
-                  label: Text('$komplainAktif'),
-                  child: const Icon(Icons.build_circle_outlined),
-                ),
-                label: 'Komplain',
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.campaign_outlined),
-                label: 'Pengumuman',
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.grid_view_outlined),
-                label: 'Kelola',
-              ),
-            ],
+            verifikasiBadge: int.tryParse(badgeMenunggu) ?? jumlahMenunggu,
+            komplainBadge: komplainAktif,
           ),
         );
       },

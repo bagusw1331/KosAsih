@@ -256,7 +256,8 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
             actions: [
               IconButton(
                 icon: const Icon(Icons.notifications_none),
-                onPressed: () {},
+                onPressed: () =>
+                    Navigator.of(context).pushNamed('/papan-pengumuman'),
               ),
             ],
           ),

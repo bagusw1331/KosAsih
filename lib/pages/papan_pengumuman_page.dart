@@ -2,15 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/models/pengumuman_model.dart';
+import '../logic/auth_bloc/auth_bloc.dart';
+import '../logic/auth_bloc/auth_state.dart';
 import '../logic/payment_verify_bloc/payment_verify_bloc.dart';
 import '../logic/payment_verify_bloc/payment_verify_state.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_event.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
-import 'dashboard_pemilik_page.dart';
-import 'komplain_fasilitas_page.dart';
-import 'menu_kelola_page.dart';
-import 'verifikasi_pembayaran_page.dart';
+import '../widgets/kosasih_bottom_nav.dart';
 
 class PapanPengumumanPage extends StatefulWidget {
   const PapanPengumumanPage({super.key});
@@ -29,23 +28,6 @@ class _PapanPengumumanPageState extends State<PapanPengumumanPage> {
   void initState() {
     super.initState();
     context.read<TicketFcmBloc>().add(const TicketRequested());
-  }
-
-  void _onNavTap(BuildContext context, int index) {
-    if (index == 3) return;
-    switch (index) {
-      case 0:
-        Navigator.of(context)
-            .pushReplacementNamed(DashboardPemilikPage.routeName);
-      case 1:
-        Navigator.of(context)
-            .pushReplacementNamed(VerifikasiPembayaranPage.routeName);
-      case 2:
-        Navigator.of(context)
-            .pushReplacementNamed(KomplainFasilitasPage.routeName);
-      case 4:
-        Navigator.of(context).pushReplacementNamed(MenuKelolaPage.routeName);
-    }
   }
 
   List<PengumumanModel> _filterPengumuman(List<PengumumanModel> semua) {
@@ -351,7 +333,17 @@ class _PapanPengumumanPageState extends State<PapanPengumumanPage> {
                       Icons.notifications_none,
                       color: Color(0xFF1E293B),
                     ),
-                    onPressed: () {},
+                    onPressed: () {
+                      final jumlahPin =
+                          semua.where((e) => e.pinPengumuman).length;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            '${semua.length} pengumuman aktif ($jumlahPin disematkan).',
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   if (semua.isNotEmpty)
                     Positioned(
@@ -691,45 +683,22 @@ class _PapanPengumumanPageState extends State<PapanPengumumanPage> {
                     ),
                   ),
           ),
-          bottomNavigationBar: BottomNavigationBar(
-            currentIndex: 3,
-            onTap: (index) => _onNavTap(context, index),
-            type: BottomNavigationBarType.fixed,
-            selectedItemColor: const Color(0xFF1D4ED8),
-            unselectedItemColor: const Color(0xFF64748B),
-            selectedFontSize: 11,
-            unselectedFontSize: 11,
-            items: [
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.home_outlined),
-                label: 'Beranda',
-              ),
-              BottomNavigationBarItem(
-                icon: Badge(
-                  isLabelVisible: verifikasiMenunggu > 0,
-                  label: Text('$verifikasiMenunggu'),
-                  child: const Icon(Icons.assignment_outlined),
-                ),
-                label: 'Verifikasi',
-              ),
-              BottomNavigationBarItem(
-                icon: Badge(
-                  isLabelVisible: komplainAktif > 0,
-                  label: Text('$komplainAktif'),
-                  child: const Icon(Icons.build_circle_outlined),
-                ),
-                label: 'Komplain',
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.campaign),
-                label: 'Pengumuman',
-              ),
-              const BottomNavigationBarItem(
-                icon: Icon(Icons.grid_view_outlined),
-                label: 'Kelola',
-              ),
-            ],
-          ),
+          bottomNavigationBar: () {
+            final authState = context.watch<AuthBloc>().state;
+            final isPenghuni =
+                authState is AuthSuccess && !authState.user.isPemilik;
+            if (isPenghuni) {
+              return const PenghuniBottomNav(
+                currentIndex: 0,
+                allowReselectCurrent: true,
+              );
+            }
+            return PemilikBottomNav(
+              currentIndex: 3,
+              verifikasiBadge: verifikasiMenunggu,
+              komplainBadge: komplainAktif,
+            );
+          }(),
         );
       },
     );

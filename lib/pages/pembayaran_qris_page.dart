@@ -237,7 +237,8 @@ class _PembayaranQrisPageState extends State<PembayaranQrisPage> {
             actions: [
               IconButton(
                 icon: const Icon(Icons.notifications_none),
-                onPressed: () {},
+                onPressed: () =>
+                    Navigator.of(context).pushNamed('/papan-pengumuman'),
               ),
             ],
           ),
