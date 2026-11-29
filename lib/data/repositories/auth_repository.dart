@@ -3,15 +3,21 @@ import 'package:dio/dio.dart';
 import '../../core/network/dio_client.dart';
 import '../models/user_model.dart';
 import '../services/fcm_service.dart';
+import '../services/session_storage_service.dart';
 import 'repository_exception.dart';
 
 class AuthRepository {
-  AuthRepository({FcmService? fcmService, DioClient? dioClient})
-    : _fcmService = fcmService ?? FcmService.instance,
-      _dioClient = dioClient ?? DioClient.instance;
+  AuthRepository({
+    FcmService? fcmService,
+    DioClient? dioClient,
+    SessionStorageService? sessionStorage,
+  }) : _fcmService = fcmService ?? FcmService.instance,
+       _dioClient = dioClient ?? DioClient.instance,
+       _sessionStorage = sessionStorage ?? SessionStorageService.instance;
 
   final FcmService _fcmService;
   final DioClient _dioClient;
+  final SessionStorageService _sessionStorage;
 
   final List<UserModel> _users = [
     const UserModel(
@@ -63,9 +69,11 @@ class AuthRepository {
           },
         );
         final body = response.data ?? <String, dynamic>{};
-        _dioClient.setToken(body['token']?.toString());
+        final token = body['token']?.toString();
+        _dioClient.setToken(token);
         final userMap = body['user'] as Map<String, dynamic>? ?? <String, dynamic>{};
         _currentUser = UserModel.fromJson(userMap);
+        await _sessionStorage.saveSession(token: token, user: _currentUser!);
         return _currentUser!;
       } on DioException catch (e) {
         throw RepositoryException(_dioClient.extractErrorMessage(e));
@@ -95,6 +103,10 @@ class AuthRepository {
         tglMulaiSewa: found.tglMulaiSewa,
         statusSewa: found.statusSewa,
       );
+      await _sessionStorage.saveSession(
+        token: 'local_session_${found.idUser}',
+        user: _currentUser!,
+      );
       return _currentUser!;
     }
 
@@ -111,7 +123,107 @@ class AuthRepository {
       kodeKamar: isPemilik ? null : 'A-04',
       lantai: isPemilik ? null : 1,
     );
+    await _sessionStorage.saveSession(
+      token: 'local_session_${_currentUser!.idUser}',
+      user: _currentUser!,
+    );
     return _currentUser!;
+  }
+
+  /// Memulihkan sesi tersimpan dari penyimpanan lokal saat aplikasi dibuka.
+  Future<UserModel?> restoreSession() async {
+    final stored = await _sessionStorage.readSession();
+    final savedToken = stored.token;
+    final savedUser = stored.user;
+    if (savedUser == null && (savedToken == null || savedToken.isEmpty)) {
+      return _currentUser;
+    }
+
+    if (savedToken != null && savedToken.isNotEmpty) {
+      _dioClient.setToken(savedToken);
+    }
+
+    if (_dioClient.isRemoteEnabled && savedToken != null && savedToken.isNotEmpty) {
+      try {
+        final response = await _dioClient.dio.get<Map<String, dynamic>>('/auth/me');
+        final userMap =
+            response.data?['user'] as Map<String, dynamic>? ?? <String, dynamic>{};
+        _currentUser = UserModel.fromJson(userMap);
+        await _sessionStorage.saveSession(token: savedToken, user: _currentUser!);
+        await _fcmService.syncTokenToBackend(
+          _dioClient,
+          idUser: _currentUser!.idUser,
+        );
+        return _currentUser;
+      } on DioException catch (e) {
+        if (e.response?.statusCode == 401 || e.response?.statusCode == 404) {
+          await logout();
+          return null;
+        }
+      }
+    }
+
+    _currentUser = savedUser;
+    return _currentUser;
+  }
+
+  /// Memproses reset kata sandi dengan verifikasi email & nomor WhatsApp terdaftar.
+  Future<String> resetPassword({
+    required String email,
+    required String noWa,
+    required String newPassword,
+  }) async {
+    final normalizedEmail = email.trim().toLowerCase();
+    final digitsWa = noWa.replaceAll(RegExp(r'\D+'), '');
+
+    if (normalizedEmail.isEmpty || digitsWa.isEmpty || newPassword.isEmpty) {
+      throw const RepositoryException(
+        'Email, nomor WhatsApp, dan kata sandi baru wajib diisi.',
+      );
+    }
+    if (newPassword.length < 8) {
+      throw const RepositoryException('Kata sandi baru minimal 8 karakter.');
+    }
+
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.post<Map<String, dynamic>>(
+          '/auth/reset-password',
+          data: <String, dynamic>{
+            'email': normalizedEmail,
+            'no_wa': noWa.trim(),
+            'password_baru': newPassword,
+          },
+        );
+        return (response.data?['message'] ??
+                'Kata sandi berhasil diperbarui. Silakan login kembali.')
+            .toString();
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final found = _users.cast<UserModel?>().firstWhere(
+      (u) => u!.email.toLowerCase() == normalizedEmail,
+      orElse: () => null,
+    );
+    if (found == null) {
+      throw const RepositoryException(
+        'Akun dengan email tersebut tidak ditemukan.',
+      );
+    }
+    final storedDigits = found.noWa.replaceAll(RegExp(r'\D+'), '');
+    final matchesPhone = storedDigits.isNotEmpty &&
+        (storedDigits == digitsWa ||
+            storedDigits.endsWith(digitsWa) ||
+            digitsWa.endsWith(storedDigits));
+    if (!matchesPhone) {
+      throw const RepositoryException(
+        'Nomor WhatsApp tidak sesuai dengan akun terdaftar.',
+      );
+    }
+    return 'Kata sandi berhasil diperbarui. Silakan login kembali.';
   }
 
   Future<UserModel> register({
@@ -178,6 +290,7 @@ class AuthRepository {
 
   Future<void> logout() async {
     await Future<void>.delayed(const Duration(milliseconds: 100));
+    await _sessionStorage.clearSession();
     _dioClient.clearToken();
     _currentUser = null;
   }

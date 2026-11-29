@@ -183,13 +183,95 @@ try {
         if ($claims === null) {
             respond(401, ['message' => 'Token tidak valid atau kedaluwarsa.']);
         }
-        $stmt = $pdo->prepare('SELECT id_user, nama_user, email, no_wa, kontak_darurat, pekerjaan, role, status_akun FROM kostasih_md_user WHERE id_user = :id');
+        $stmt = $pdo->prepare(
+            'SELECT u.id_user, u.nama_user, u.email, u.no_wa, u.kontak_darurat, u.pekerjaan, u.role, u.fcm_token, u.status_akun,
+                    h.id_kamar, k.nomor_kamar, k.lantai, h.tgl_mulai_sewa, h.tgl_selesai_sewa, h.status_sewa
+             FROM kostasih_md_user u
+             LEFT JOIN kostasih_tr_hunian h ON h.id_user = u.id_user AND h.status_sewa <> "check_out"
+             LEFT JOIN kostasih_md_kamar k ON k.id_kamar = h.id_kamar
+             WHERE u.id_user = :id
+             ORDER BY h.id_hunian DESC
+             LIMIT 1'
+        );
         $stmt->execute(['id' => (int) $claims['sub']]);
         $user = $stmt->fetch();
         if (!$user) {
             respond(404, ['message' => 'User tidak ditemukan.']);
         }
         respond(200, ['user' => $user]);
+    }
+
+    if ($method === 'POST' && $path === '/api/auth/reset-password') {
+        $body = jsonBody();
+        $email = strtolower(trim((string) ($body['email'] ?? '')));
+        $noWa = preg_replace('/\D+/', '', (string) ($body['no_wa'] ?? '')) ?? '';
+        $passwordBaru = (string) ($body['password_baru'] ?? '');
+
+        if ($email === '' || $noWa === '' || $passwordBaru === '') {
+            respond(422, ['message' => 'Email, nomor WhatsApp, dan kata sandi baru wajib diisi.']);
+        }
+        if (strlen($passwordBaru) < 8) {
+            respond(422, ['message' => 'Kata sandi baru minimal 8 karakter.']);
+        }
+
+        $stmt = $pdo->prepare('SELECT id_user, no_wa FROM kostasih_md_user WHERE LOWER(email) = :email LIMIT 1');
+        $stmt->execute(['email' => $email]);
+        $user = $stmt->fetch();
+        if (!$user) {
+            respond(404, ['message' => 'Akun dengan email tersebut tidak ditemukan.']);
+        }
+
+        $storedDigits = preg_replace('/\D+/', '', (string) ($user['no_wa'] ?? '')) ?? '';
+        $matchesPhone = $storedDigits !== '' && (
+            $storedDigits === $noWa ||
+            str_ends_with($storedDigits, $noWa) ||
+            str_ends_with($noWa, $storedDigits)
+        );
+        if (!$matchesPhone) {
+            respond(403, ['message' => 'Nomor WhatsApp tidak sesuai dengan akun terdaftar.']);
+        }
+
+        $hash = password_hash($passwordBaru, PASSWORD_BCRYPT);
+        $pdo->prepare('UPDATE kostasih_md_user SET password_hash = :hash WHERE id_user = :id')
+            ->execute(['hash' => $hash, 'id' => (int) $user['id_user']]);
+
+        respond(200, ['message' => 'Kata sandi berhasil diperbarui. Silakan login kembali.']);
+    }
+
+    if ($method === 'POST' && $path === '/api/auth/fcm-token') {
+        $body = jsonBody();
+        $token = JwtAuth::bearerToken();
+        $claims = $token !== null ? JwtAuth::decode($token) : null;
+        $idUser = $claims !== null ? (int) $claims['sub'] : (int) ($body['id_user'] ?? 0);
+        $fcmToken = trim((string) ($body['fcm_token'] ?? ''));
+
+        if ($idUser <= 0 || $fcmToken === '') {
+            respond(422, ['message' => 'User dan token FCM wajib disertakan.']);
+        }
+
+        $pdo->prepare('UPDATE kostasih_md_user SET fcm_token = :fcm WHERE id_user = :id')
+            ->execute(['fcm' => $fcmToken, 'id' => $idUser]);
+
+        respond(200, ['message' => 'Token FCM perangkat berhasil disinkronkan.']);
+    }
+
+    if ($method === 'GET' && $path === '/api/notifikasi') {
+        $idUser = isset($_GET['id_user']) ? (int) $_GET['id_user'] : 0;
+        if ($idUser > 0) {
+            $stmt = $pdo->prepare(
+                'SELECT * FROM kostasih_tr_notifikasi
+                 WHERE id_user_tujuan = :uid
+                 ORDER BY id_notifikasi DESC
+                 LIMIT 30'
+            );
+            $stmt->execute(['uid' => $idUser]);
+            $rows = $stmt->fetchAll();
+        } else {
+            $rows = $pdo->query(
+                'SELECT * FROM kostasih_tr_notifikasi ORDER BY id_notifikasi DESC LIMIT 30'
+            )->fetchAll();
+        }
+        respond(200, ['data' => $rows]);
     }
 
     // ------------------------------------------------------------------------

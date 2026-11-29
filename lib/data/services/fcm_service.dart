@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
+
+import '../../core/network/dio_client.dart';
+
 class FcmNotificationPayload {
   const FcmNotificationPayload({
     required this.title,
@@ -30,13 +34,51 @@ class FcmService {
   Stream<FcmNotificationPayload> get onMessageStream =>
       _notificationController.stream;
 
-  /// Mengambil token FCM perangkat untuk disimpan ke tabel kostASIH_md_user.
+  /// Mengambil token FCM perangkat untuk disinkronkan ke tabel kostASIH_md_user.
   Future<String> getFcmToken() async {
     if (_cachedToken != null) return _cachedToken!;
-    // TODO: Sambungkan ke FirebaseMessaging.instance.getToken() setelah package terpasang
     _cachedToken =
         'fcm_kostasih_device_${DateTime.now().millisecondsSinceEpoch}';
     return _cachedToken!;
+  }
+
+  /// Menyinkronkan token perangkat aktif ke backend REST API saat sesi aktif.
+  Future<void> syncTokenToBackend(DioClient dioClient, {int? idUser}) async {
+    final token = await getFcmToken();
+    if (!dioClient.isRemoteEnabled) return;
+    try {
+      await dioClient.dio.post<void>(
+        '/auth/fcm-token',
+        data: <String, dynamic>{
+          'fcm_token': token,
+          'id_user': ?idUser,
+        },
+      );
+    } on DioException {
+      // Sinkronisasi token bersifat best-effort agar tidak mengganggu alur login.
+    }
+  }
+
+  /// Mengambil daftar notifikasi tersimpan dari backend REST API.
+  Future<List<Map<String, dynamic>>> fetchNotifications(
+    DioClient dioClient, {
+    int? idUser,
+  }) async {
+    if (!dioClient.isRemoteEnabled) {
+      return const <Map<String, dynamic>>[];
+    }
+    try {
+      final response = await dioClient.dio.get<Map<String, dynamic>>(
+        '/notifikasi',
+        queryParameters: idUser != null
+            ? <String, dynamic>{'id_user': idUser}
+            : null,
+      );
+      final raw = response.data?['data'] as List<dynamic>? ?? <dynamic>[];
+      return raw.whereType<Map<String, dynamic>>().toList();
+    } on DioException {
+      return const <Map<String, dynamic>>[];
+    }
   }
 
   /// Listener notifikasi foreground & background.

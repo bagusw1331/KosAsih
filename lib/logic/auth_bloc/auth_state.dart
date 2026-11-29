@@ -38,3 +38,9 @@ class AuthFailure extends AuthState {
 
   final String message;
 }
+
+class AuthPasswordResetSuccess extends AuthState {
+  const AuthPasswordResetSuccess(this.message);
+
+  final String message;
+}

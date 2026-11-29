@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:kostasih_mobile/data/models/user_model.dart';
+import 'package:kostasih_mobile/data/services/session_storage_service.dart';
 import 'package:kostasih_mobile/logic/auth_bloc/auth_bloc.dart';
 import 'package:kostasih_mobile/logic/auth_bloc/auth_event.dart';
 import 'package:kostasih_mobile/logic/billing_bloc/billing_bloc.dart';
@@ -62,6 +64,14 @@ Future<void> _pumpWithBlocs(WidgetTester tester, Widget child) async {
 }
 
 void main() {
+  setUp(() async {
+    await SessionStorageService.instance.clearSession();
+  });
+
+  tearDown(() async {
+    await SessionStorageService.instance.clearSession();
+  });
+
   testWidgets('menampilkan halaman utama KosAsih', (WidgetTester tester) async {
     await tester.pumpWidget(const KosAsihApp());
 
@@ -278,5 +288,58 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Tamu: Rizky Ramadhan'), findsOneWidget);
+  });
+
+  testWidgets('fitur lupa sandi dan pemulihan sesi tersimpan berfungsi', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const KosAsihApp());
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Lupa Sandi?'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Reset Kata Sandi'), findsOneWidget);
+
+    final dialogFields = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(dialogFields.at(0), 'bagus@email.com');
+    await tester.enterText(dialogFields.at(1), '0812-8821-9012');
+    await tester.enterText(dialogFields.at(2), 'passwordbaru123');
+
+    await tester.tap(find.text('Reset Sandi'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Kata sandi berhasil diperbarui. Silakan login kembali.'),
+      findsOneWidget,
+    );
+
+    // Uji pemulihan sesi otomatis dari SessionStorageService
+    await SessionStorageService.instance.saveSession(
+      token: 'token_test_123',
+      user: const UserModel(
+        idUser: 1,
+        namaUser: 'Bu Asih',
+        email: 'admin.buasih@kosasih.com',
+        noWa: '+62 811-9234-8899',
+        role: 'pemilik',
+      ),
+    );
+
+    await tester.pumpWidget(
+      const KosAsihApp(key: ValueKey<String>('cold_restart_app')),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Selamat Datang, Bu Asih 👋'), findsOneWidget);
   });
 }

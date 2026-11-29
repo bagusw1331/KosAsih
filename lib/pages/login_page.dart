@@ -28,12 +28,34 @@ class LoginKosAsihPage extends StatefulWidget {
 class _LoginKosAsihPageState extends State<LoginKosAsihPage> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  bool _hasRedirected = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final state = context.read<AuthBloc>().state;
+      if (state is AuthSuccess) {
+        _navigateByRole(state.user.isPemilik);
+      }
+    });
+  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  void _navigateByRole(bool isPemilik) {
+    if (_hasRedirected || !mounted) return;
+    _hasRedirected = true;
+    final String targetRoute = isPemilik
+        ? DashboardPemilikPage.routeName
+        : BerandaKosAsihPage.routeName;
+    Navigator.of(context).pushReplacementNamed(targetRoute);
   }
 
   void _handleLogin() {
@@ -50,6 +72,23 @@ class _LoginKosAsihPageState extends State<LoginKosAsihPage> {
     );
   }
 
+  Future<void> _showResetPasswordDialog() async {
+    final result = await showDialog<({String email, String wa, String pass})>(
+      context: context,
+      builder: (_) => _ResetPasswordDialog(
+        initialEmail: _emailController.text.trim(),
+      ),
+    );
+    if (!mounted || result == null) return;
+    context.read<AuthBloc>().add(
+      AuthResetPasswordRequested(
+        email: result.email,
+        noWa: result.wa,
+        newPassword: result.pass,
+      ),
+    );
+  }
+
   /// Pindah ke halaman Daftar Akun.
   void _openRegisterPage() {
     Navigator.of(context).pushNamed(RegisterKosAsihPage.routeName);
@@ -63,16 +102,17 @@ class _LoginKosAsihPageState extends State<LoginKosAsihPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = context.watch<AuthBloc>().state is AuthLoading;
+
     return BlocListener<AuthBloc, AuthState>(
       listener: (BuildContext context, AuthState state) {
         if (state is AuthSuccess) {
           if (state.message != null) {
             _showSnackBar(state.message!);
           }
-          final String targetRoute = state.user.isPemilik
-              ? DashboardPemilikPage.routeName
-              : BerandaKosAsihPage.routeName;
-          Navigator.of(context).pushReplacementNamed(targetRoute);
+          _navigateByRole(state.user.isPemilik);
+        } else if (state is AuthPasswordResetSuccess) {
+          _showSnackBar(state.message);
         } else if (state is AuthFailure) {
           _showSnackBar(state.message);
         }
@@ -145,8 +185,7 @@ class _LoginKosAsihPageState extends State<LoginKosAsihPage> {
                   ),
                   AppTextLink(
                     label: 'Lupa Sandi?',
-                    onTap: () =>
-                        _showSnackBar('Fitur lupa sandi belum tersedia.'),
+                    onTap: _showResetPasswordDialog,
                   ),
                 ],
               ),
@@ -164,7 +203,7 @@ class _LoginKosAsihPageState extends State<LoginKosAsihPage> {
                 width: double.infinity,
                 height: 50,
                 child: ElevatedButton(
-                  onPressed: _handleLogin,
+                  onPressed: isLoading ? null : _handleLogin,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
@@ -172,10 +211,19 @@ class _LoginKosAsihPageState extends State<LoginKosAsihPage> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  child: const Text(
-                    'MASUK',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
+                  child: isLoading
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'MASUK',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
                 ),
               ),
               const SizedBox(height: 24),
@@ -198,6 +246,96 @@ class _LoginKosAsihPageState extends State<LoginKosAsihPage> {
         ),
       ),
       ),
+    );
+  }
+}
+
+class _ResetPasswordDialog extends StatefulWidget {
+  const _ResetPasswordDialog({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_ResetPasswordDialog> createState() => _ResetPasswordDialogState();
+}
+
+class _ResetPasswordDialogState extends State<_ResetPasswordDialog> {
+  late final TextEditingController _emailCtrl;
+  final TextEditingController _waCtrl = TextEditingController();
+  final TextEditingController _passCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _emailCtrl = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _waCtrl.dispose();
+    _passCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Reset Kata Sandi'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Masukkan email dan nomor WhatsApp terdaftar untuk membuat kata sandi baru.',
+              style: TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'Email Terdaftar',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _waCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Nomor WhatsApp Terdaftar',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _passCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Kata Sandi Baru (min. 8 karakter)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            Navigator.of(context).pop((
+              email: _emailCtrl.text.trim(),
+              wa: _waCtrl.text.trim(),
+              pass: _passCtrl.text,
+            ));
+          },
+          child: const Text('Reset Sandi'),
+        ),
+      ],
     );
   }
 }

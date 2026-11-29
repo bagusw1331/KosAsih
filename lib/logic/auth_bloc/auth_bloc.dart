@@ -12,13 +12,14 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthStarted>(_onStarted);
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthRegisterRequested>(_onRegisterRequested);
+    on<AuthResetPasswordRequested>(_onResetPasswordRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
   }
 
   final AuthRepository _repository;
 
   Future<void> _onStarted(AuthStarted event, Emitter<AuthState> emit) async {
-    final user = _repository.currentUser;
+    final user = await _repository.restoreSession();
     if (user != null) {
       emit(AuthSuccess(user: user));
     } else {
@@ -68,6 +69,25 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       emit(AuthFailure(e.message));
     } catch (e) {
       emit(AuthFailure('Gagal mendaftar: $e'));
+    }
+  }
+
+  Future<void> _onResetPasswordRequested(
+    AuthResetPasswordRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(const AuthLoading());
+    try {
+      final msg = await _repository.resetPassword(
+        email: event.email,
+        noWa: event.noWa,
+        newPassword: event.newPassword,
+      );
+      emit(AuthPasswordResetSuccess(msg));
+    } on RepositoryException catch (e) {
+      emit(AuthFailure(e.message));
+    } catch (e) {
+      emit(AuthFailure('Gagal mereset kata sandi: $e'));
     }
   }
 

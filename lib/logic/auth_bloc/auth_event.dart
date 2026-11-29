@@ -38,3 +38,15 @@ class AuthRegisterRequested extends AuthEvent {
 class AuthLogoutRequested extends AuthEvent {
   const AuthLogoutRequested();
 }
+
+class AuthResetPasswordRequested extends AuthEvent {
+  const AuthResetPasswordRequested({
+    required this.email,
+    required this.noWa,
+    required this.newPassword,
+  });
+
+  final String email;
+  final String noWa;
+  final String newPassword;
+}
