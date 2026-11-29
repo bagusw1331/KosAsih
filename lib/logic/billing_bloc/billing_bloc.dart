@@ -28,6 +28,7 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
         BillingLoaded(
           pengaturan: data.pengaturan,
           tagihanList: data.tagihanList,
+          panduanList: data.panduanList,
         ),
       );
     } on RepositoryException catch (e) {
@@ -54,6 +55,7 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
         BillingLoaded(
           pengaturan: data.pengaturan,
           tagihanList: data.tagihanList,
+          panduanList: data.panduanList,
           actionMessage: 'Aturan & tarif denda berhasil disimpan.',
         ),
       );
@@ -74,6 +76,7 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
         BillingLoaded(
           pengaturan: data.pengaturan,
           tagihanList: data.tagihanList,
+          panduanList: data.panduanList,
           actionMessage: 'Denda keterlambatan berhasil dibebaskan.',
         ),
       );
@@ -93,6 +96,7 @@ class BillingBloc extends Bloc<BillingEvent, BillingState> {
         BillingLoaded(
           pengaturan: data.pengaturan,
           tagihanList: data.tagihanList,
+          panduanList: data.panduanList,
           actionMessage:
               'Pengingat FCM terkirim ke ${event.tagihan.namaPenghuni} (${event.tagihan.kodeKamar}).',
         ),

@@ -276,4 +276,78 @@ class RoomTenantRepository {
       _tenants[idx] = _tenants[idx].copyWith(statusSewa: 'check_out');
     }
   }
+
+  Future<TamuModel> createGuestReport({
+    required int idUser,
+    required int idKamar,
+    required String kodeKamar,
+    required String namaPenghuni,
+    required String jenisLaporan,
+    String? namaTamu,
+    int jumlahTamu = 1,
+    int lamaMenginapMalam = 1,
+    required String tglMulai,
+    required String tglSelesai,
+    String? keterangan,
+  }) async {
+    final isGuest = jenisLaporan == 'tamu_menginap';
+    if (isGuest && (namaTamu == null || namaTamu.trim().isEmpty)) {
+      throw const RepositoryException(
+        'Nama tamu wajib diisi untuk laporan tamu menginap.',
+      );
+    }
+
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.post<Map<String, dynamic>>(
+          '/tamu',
+          data: <String, dynamic>{
+            'id_user': idUser,
+            'id_kamar': idKamar,
+            'jenis_laporan': jenisLaporan,
+            'nama_tamu': isGuest ? namaTamu?.trim() : null,
+            'jumlah_tamu': isGuest ? jumlahTamu : 0,
+            'lama_menginap_malam': isGuest ? lamaMenginapMalam : 0,
+            'tgl_mulai': tglMulai,
+            'tgl_selesai': tglSelesai,
+            'keterangan': keterangan?.trim(),
+          },
+        );
+        return TamuModel.fromJson(
+          response.data?['data'] as Map<String, dynamic>,
+        );
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final nextId = _guestReports.isEmpty
+        ? 1
+        : _guestReports.map((e) => e.idTamu).reduce((a, b) => a > b ? a : b) +
+              1;
+    final biaya = isGuest
+        ? 50000 *
+              (jumlahTamu < 1 ? 1 : jumlahTamu) *
+              (lamaMenginapMalam < 1 ? 1 : lamaMenginapMalam)
+        : 0;
+    final created = TamuModel(
+      idTamu: nextId,
+      idUser: idUser,
+      idKamar: idKamar,
+      jenisLaporan: jenisLaporan,
+      namaTamu: isGuest ? namaTamu?.trim() : null,
+      jumlahTamu: isGuest ? jumlahTamu : 0,
+      lamaMenginapMalam: isGuest ? lamaMenginapMalam : 0,
+      biayaTamu: biaya,
+      tglMulai: tglMulai,
+      tglSelesai: tglSelesai,
+      keterangan: keterangan?.trim(),
+      statusIzin: 'menunggu',
+      kodeKamar: kodeKamar,
+      namaPenghuni: namaPenghuni,
+    );
+    _guestReports.insert(0, created);
+    return created;
+  }
 }

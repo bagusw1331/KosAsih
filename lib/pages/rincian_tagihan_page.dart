@@ -146,7 +146,8 @@ class _RincianTagihanPageState extends State<RincianTagihanPage> {
                   Icons.notifications_none,
                   color: Color(0xFF1E293B),
                 ),
-                onPressed: () {},
+                onPressed: () =>
+                    Navigator.of(context).pushNamed('/papan-pengumuman'),
               ),
               const Padding(
                 padding: EdgeInsets.only(right: 16, left: 4),

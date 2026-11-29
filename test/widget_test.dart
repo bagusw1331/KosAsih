@@ -16,7 +16,9 @@ import 'package:kostasih_mobile/main.dart';
 import 'package:kostasih_mobile/pages/aturan_denda_page.dart';
 import 'package:kostasih_mobile/pages/beranda_penghuni_page.dart';
 import 'package:kostasih_mobile/pages/komplain_fasilitas_page.dart';
+import 'package:kostasih_mobile/pages/lapor_tamu_page.dart';
 import 'package:kostasih_mobile/pages/menu_kelola_page.dart';
+import 'package:kostasih_mobile/pages/panduan_kos_page.dart';
 import 'package:kostasih_mobile/pages/papan_pengumuman_page.dart';
 import 'package:kostasih_mobile/pages/pembayaran_qris_page.dart';
 import 'package:kostasih_mobile/pages/pembayaran_transfer_page.dart';
@@ -142,7 +144,7 @@ void main() {
   testWidgets('menu kelola dan komplain fasilitas bisa dirender', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: MenuKelolaPage()));
+    await _pumpWithBlocs(tester, const MenuKelolaPage());
     expect(find.text('Menu Kelola & Pengaturan Kos'), findsOneWidget);
     expect(find.text('Daftar & Kelola Kamar'), findsOneWidget);
 
@@ -221,6 +223,7 @@ void main() {
     expect(find.text('Verifikasi Bukti Pembayaran'), findsOneWidget);
 
     await tester.tap(find.text('Kelola'));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Menu Kelola & Pengaturan Kos'), findsOneWidget);
 
@@ -238,5 +241,42 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Laporan / Aduan'), findsOneWidget);
+
+    await tester.tap(find.text('Panduan'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Aturan & Panduan Kos'), findsOneWidget);
+  });
+
+  testWidgets('halaman panduan kos dan lapor tamu bisa dirender dan kirim', (
+    WidgetTester tester,
+  ) async {
+    await _pumpWithBlocs(tester, const PanduanKosPage());
+    expect(find.text('Aturan & Panduan Kos'), findsOneWidget);
+    expect(find.text('Jam Malam & Keamanan Gerbang'), findsOneWidget);
+    expect(find.text('Akses WiFi KosAsih Lantai 1 & 2'), findsOneWidget);
+
+    await _pumpWithBlocs(tester, const LaporTamuPage());
+    expect(find.text('Lapor Tamu & Izin Mudik'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'Budi Santoso');
+    await tester.drag(find.byType(ListView), const Offset(0, -220));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kirim Laporan'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Tamu: Budi Santoso'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Tamu: Budi Santoso'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Tamu: Rizky Ramadhan'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Tamu: Rizky Ramadhan'), findsOneWidget);
   });
 }

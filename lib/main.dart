@@ -17,10 +17,12 @@ import 'pages/dashboard_pemilik_page.dart';
 import 'pages/data_penghuni_page.dart';
 import 'pages/kelola_kamar_page.dart';
 import 'pages/komplain_fasilitas_page.dart';
+import 'pages/lapor_tamu_page.dart';
 import 'pages/laporan_aduan_page.dart';
 import 'pages/login_page.dart';
 import 'pages/login_page_v2.dart';
 import 'pages/menu_kelola_page.dart';
+import 'pages/panduan_kos_page.dart';
 import 'pages/papan_pengumuman_page.dart';
 import 'pages/pembayaran_qris_page.dart';
 import 'pages/pembayaran_transfer_page.dart';
@@ -81,6 +83,8 @@ class KosAsihApp extends StatelessWidget {
           KomplainFasilitasPage.routeName: (_) =>
               const KomplainFasilitasPage(),
           PapanPengumumanPage.routeName: (_) => const PapanPengumumanPage(),
+          PanduanKosPage.routeName: (_) => const PanduanKosPage(),
+          LaporTamuPage.routeName: (_) => const LaporTamuPage(),
           LaporanAduanPage.routeName: (_) => const LaporanAduanPage(),
           RincianTagihanPage.routeName: (_) => const RincianTagihanPage(),
           RiwayatTiketPage.routeName: (_) => const RiwayatTiketPage(),

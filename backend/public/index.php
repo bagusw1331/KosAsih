@@ -643,6 +643,78 @@ try {
         respond(200, ['data' => $rows]);
     }
 
+    if ($method === 'POST' && $path === '/api/tamu') {
+        $body = jsonBody();
+        $idUser = (int) ($body['id_user'] ?? 0);
+        $idKamar = (int) ($body['id_kamar'] ?? 0);
+        $jenis = trim((string) ($body['jenis_laporan'] ?? 'tamu_menginap'));
+        $namaTamu = isset($body['nama_tamu']) ? trim((string) $body['nama_tamu']) : null;
+        $jumlahTamu = (int) ($body['jumlah_tamu'] ?? ($jenis === 'tamu_menginap' ? 1 : 0));
+        $lamaMalam = (int) ($body['lama_menginap_malam'] ?? ($jenis === 'tamu_menginap' ? 1 : 0));
+        $tglMulai = trim((string) ($body['tgl_mulai'] ?? ''));
+        $tglSelesai = trim((string) ($body['tgl_selesai'] ?? ''));
+        $keterangan = isset($body['keterangan']) ? trim((string) $body['keterangan']) : null;
+
+        if ($idUser <= 0 || $idKamar <= 0 || $tglMulai === '' || $tglSelesai === '') {
+            respond(422, ['message' => 'Data penghuni, kamar, dan tanggal izin wajib diisi.']);
+        }
+        if (!in_array($jenis, ['tamu_menginap', 'izin_mudik'], true)) {
+            respond(422, ['message' => 'Jenis laporan tidak valid.']);
+        }
+        if ($jenis === 'tamu_menginap' && ($namaTamu === null || $namaTamu === '')) {
+            respond(422, ['message' => 'Nama tamu wajib diisi untuk laporan tamu menginap.']);
+        }
+
+        $biayaTamu = $jenis === 'tamu_menginap'
+            ? 50000 * max(1, $jumlahTamu) * max(1, $lamaMalam)
+            : 0;
+
+        $stmt = $pdo->prepare(
+            'INSERT INTO kostasih_tr_tamu_izin
+               (id_user, id_kamar, jenis_laporan, nama_tamu, jumlah_tamu, lama_menginap_malam, biaya_tamu, tgl_mulai, tgl_selesai, keterangan, status_izin)
+             VALUES
+               (:uid, :kid, :jenis, :nama, :jml, :lama, :biaya, :mulai, :selesai, :ket, :status)'
+        );
+        $stmt->execute([
+            'uid'     => $idUser,
+            'kid'     => $idKamar,
+            'jenis'   => $jenis,
+            'nama'    => $jenis === 'tamu_menginap' ? $namaTamu : null,
+            'jml'     => $jenis === 'tamu_menginap' ? max(1, $jumlahTamu) : 0,
+            'lama'    => $jenis === 'tamu_menginap' ? max(1, $lamaMalam) : 0,
+            'biaya'   => $biayaTamu,
+            'mulai'   => $tglMulai,
+            'selesai' => $tglSelesai,
+            'ket'     => $keterangan,
+            'status'  => 'menunggu',
+        ]);
+
+        $newId = (int) $pdo->lastInsertId();
+        $rowStmt = $pdo->prepare(
+            'SELECT t.*, k.nomor_kamar, u.nama_user
+             FROM kostasih_tr_tamu_izin t
+             JOIN kostasih_md_kamar k ON k.id_kamar = t.id_kamar
+             JOIN kostasih_md_user u ON u.id_user = t.id_user
+             WHERE t.id_tamu = :id
+             LIMIT 1'
+        );
+        $rowStmt->execute(['id' => $newId]);
+        $row = $rowStmt->fetch();
+
+        respond(201, [
+            'message' => 'Laporan tamu/izin berhasil dikirim.',
+            'data'    => $row,
+        ]);
+    }
+
+    // ------------------------------------------------------------------------
+    // Panduan & Tata Tertib Kos
+    // ------------------------------------------------------------------------
+    if ($method === 'GET' && $path === '/api/panduan') {
+        $rows = $pdo->query('SELECT * FROM kostasih_md_panduan ORDER BY urutan ASC, id_panduan ASC')->fetchAll();
+        respond(200, ['data' => $rows]);
+    }
+
     // ------------------------------------------------------------------------
     // Pengaturan Kos & Aturan Denda
     // ------------------------------------------------------------------------

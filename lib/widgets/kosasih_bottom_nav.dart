@@ -136,11 +136,11 @@ class PenghuniBottomNav extends StatelessWidget {
   final bool allowReselectCurrent;
   final ValueChanged<int>? onTap;
 
-  static const List<String?> _routes = <String?>[
+  static const List<String> _routes = <String>[
     '/beranda-penghuni',
     '/rincian-tagihan',
     '/laporan-aduan',
-    null,
+    '/panduan-kos',
   ];
 
   void _handleTap(BuildContext context, int index) {
@@ -149,14 +149,7 @@ class PenghuniBottomNav extends StatelessWidget {
       return;
     }
     if (index == currentIndex && !allowReselectCurrent) return;
-    final String? route = _routes[index];
-    if (route == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Halaman Panduan belum tersedia.')),
-      );
-      return;
-    }
-    Navigator.of(context).pushReplacementNamed(route);
+    Navigator.of(context).pushReplacementNamed(_routes[index]);
   }
 
   @override

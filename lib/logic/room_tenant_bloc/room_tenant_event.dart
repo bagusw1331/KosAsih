@@ -34,3 +34,31 @@ class TenantCheckedOut extends RoomTenantEvent {
 
   final int idUser;
 }
+
+class GuestReportCreated extends RoomTenantEvent {
+  const GuestReportCreated({
+    required this.idUser,
+    required this.idKamar,
+    required this.kodeKamar,
+    required this.namaPenghuni,
+    required this.jenisLaporan,
+    this.namaTamu,
+    this.jumlahTamu = 1,
+    this.lamaMenginapMalam = 1,
+    required this.tglMulai,
+    required this.tglSelesai,
+    this.keterangan,
+  });
+
+  final int idUser;
+  final int idKamar;
+  final String kodeKamar;
+  final String namaPenghuni;
+  final String jenisLaporan;
+  final String? namaTamu;
+  final int jumlahTamu;
+  final int lamaMenginapMalam;
+  final String tglMulai;
+  final String tglSelesai;
+  final String? keterangan;
+}

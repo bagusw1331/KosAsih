@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../core/network/dio_client.dart';
+import '../models/panduan_model.dart';
 import '../models/pembayaran_model.dart';
 import '../models/pengaturan_model.dart';
 import '../services/fcm_service.dart';
@@ -79,24 +80,75 @@ class BillingRepository {
     ),
   ];
 
-  Future<({PengaturanModel pengaturan, List<PembayaranModel> tagihanList})>
+  final List<PanduanModel> _panduanList = const [
+    PanduanModel(
+      idPanduan: 1,
+      judulPanduan: 'Jam Malam & Keamanan Gerbang',
+      kategoriPanduan: 'Tata Tertib',
+      isiPanduan:
+          'Gerbang utama dikunci mulai pukul 22.00 WIB. Penghuni yang pulang lebih malam wajib mengunci kembali gembok gerbang.',
+      urutan: 1,
+    ),
+    PanduanModel(
+      idPanduan: 2,
+      judulPanduan: 'Akses WiFi KosAsih Lantai 1 & 2',
+      kategoriPanduan: 'WiFi & Jaringan',
+      isiPanduan:
+          'SSID: KosAsih_Residence_5G | Password Oktober 2026: KosAsihOktober26. Dilarang mengunduh torrent atau aktivitas ilegal.',
+      urutan: 2,
+    ),
+    PanduanModel(
+      idPanduan: 3,
+      judulPanduan: 'Aturan Tamu Menginap',
+      kategoriPanduan: 'Tata Tertib',
+      isiPanduan:
+          'Tamu menginap wajib dilaporkan melalui menu Lapor Tamu / Izin sebelum pukul 21.00 WIB dengan tarif Rp 50.000/malam.',
+      urutan: 3,
+    ),
+    PanduanModel(
+      idPanduan: 4,
+      judulPanduan: 'Jadwal Pengambilan Sampah & Laundry',
+      kategoriPanduan: 'Jadwal Kebersihan',
+      isiPanduan:
+          'Sampah rumah tangga diangkut setiap Senin, Rabu, Jumat pukul 07.30 WIB. Laundry pick-up setiap hari sebelum pukul 08.00 WIB.',
+      urutan: 4,
+    ),
+  ];
+
+  Future<
+    ({
+      PengaturanModel pengaturan,
+      List<PembayaranModel> tagihanList,
+      List<PanduanModel> panduanList,
+    })
+  >
   fetchBillingData() async {
     if (_dioClient.isRemoteEnabled) {
       try {
         final responses = await Future.wait([
           _dioClient.dio.get<Map<String, dynamic>>('/pengaturan'),
           _dioClient.dio.get<Map<String, dynamic>>('/pembayaran'),
+          _dioClient.dio.get<Map<String, dynamic>>('/panduan'),
         ]);
         final pengaturanMap =
             responses[0].data?['data'] as Map<String, dynamic>? ??
             <String, dynamic>{};
         final rawTagihan =
             responses[1].data?['data'] as List<dynamic>? ?? <dynamic>[];
+        final rawPanduan =
+            responses[2].data?['data'] as List<dynamic>? ?? <dynamic>[];
         return (
           pengaturan: PengaturanModel.fromJson(pengaturanMap),
           tagihanList: rawTagihan
               .map((e) => PembayaranModel.fromJson(e as Map<String, dynamic>))
               .toList(),
+          panduanList: rawPanduan.isNotEmpty
+              ? rawPanduan
+                    .map(
+                      (e) => PanduanModel.fromJson(e as Map<String, dynamic>),
+                    )
+                    .toList()
+              : List<PanduanModel>.unmodifiable(_panduanList),
         );
       } on DioException catch (e) {
         throw RepositoryException(_dioClient.extractErrorMessage(e));
@@ -107,6 +159,7 @@ class BillingRepository {
     return (
       pengaturan: _pengaturan,
       tagihanList: List<PembayaranModel>.unmodifiable(_tagihanList),
+      panduanList: List<PanduanModel>.unmodifiable(_panduanList),
     );
   }
 

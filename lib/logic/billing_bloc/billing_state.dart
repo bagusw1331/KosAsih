@@ -1,3 +1,4 @@
+import '../../data/models/panduan_model.dart';
 import '../../data/models/pembayaran_model.dart';
 import '../../data/models/pengaturan_model.dart';
 
@@ -18,11 +19,13 @@ class BillingLoaded extends BillingState {
   const BillingLoaded({
     required this.pengaturan,
     required this.tagihanList,
+    this.panduanList = const <PanduanModel>[],
     this.actionMessage,
   });
 
   final PengaturanModel pengaturan;
   final List<PembayaranModel> tagihanList;
+  final List<PanduanModel> panduanList;
   final String? actionMessage;
 }
 

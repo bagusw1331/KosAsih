@@ -14,7 +14,9 @@ import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_event.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
 import '../widgets/kosasih_bottom_nav.dart';
+import 'lapor_tamu_page.dart';
 import 'laporan_aduan_page.dart';
+import 'panduan_kos_page.dart';
 import 'papan_pengumuman_page.dart';
 import 'rincian_tagihan_page.dart';
 
@@ -709,14 +711,8 @@ class _BerandaKosAsihPageState extends State<BerandaKosAsihPage> {
                           child: SizedBox(
                             height: 130,
                             child: ElevatedButton(
-                              onPressed: () => ScaffoldMessenger.of(context)
-                                  .showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Halaman Lapor Tamu / Izin belum tersedia.',
-                                      ),
-                                    ),
-                                  ),
+                              onPressed: () => Navigator.of(context)
+                                  .pushNamed(LaporTamuPage.routeName),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.white,
                                 foregroundColor: const Color(0xFF1545C7),
@@ -777,9 +773,8 @@ class _BerandaKosAsihPageState extends State<BerandaKosAsihPage> {
                           child: SizedBox(
                             height: 130,
                             child: ElevatedButton(
-                              onPressed: () =>
-                                  Navigator.of(context)
-                                      .pushNamed('/aturan-denda'),
+                              onPressed: () => Navigator.of(context)
+                                  .pushNamed(PanduanKosPage.routeName),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.white,
                                 foregroundColor: const Color(0xFF1545C7),

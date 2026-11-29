@@ -13,6 +13,7 @@ class RoomTenantBloc extends Bloc<RoomTenantEvent, RoomTenantState> {
     on<RoomCreated>(_onRoomCreated);
     on<RoomDeleted>(_onRoomDeleted);
     on<TenantCheckedOut>(_onTenantCheckedOut);
+    on<GuestReportCreated>(_onGuestReportCreated);
   }
 
   final RoomTenantRepository _repository;
@@ -106,6 +107,43 @@ class RoomTenantBloc extends Bloc<RoomTenantEvent, RoomTenantState> {
       );
     } catch (e) {
       emit(RoomTenantFailure('Gagal memproses check-out: $e'));
+    }
+  }
+
+  Future<void> _onGuestReportCreated(
+    GuestReportCreated event,
+    Emitter<RoomTenantState> emit,
+  ) async {
+    emit(const RoomTenantLoading());
+    try {
+      await _repository.createGuestReport(
+        idUser: event.idUser,
+        idKamar: event.idKamar,
+        kodeKamar: event.kodeKamar,
+        namaPenghuni: event.namaPenghuni,
+        jenisLaporan: event.jenisLaporan,
+        namaTamu: event.namaTamu,
+        jumlahTamu: event.jumlahTamu,
+        lamaMenginapMalam: event.lamaMenginapMalam,
+        tglMulai: event.tglMulai,
+        tglSelesai: event.tglSelesai,
+        keterangan: event.keterangan,
+      );
+      final data = await _repository.fetchAll();
+      emit(
+        RoomTenantLoaded(
+          rooms: data.rooms,
+          tenants: data.tenants,
+          guestReports: data.guestReports,
+          actionMessage: event.jenisLaporan == 'tamu_menginap'
+              ? 'Laporan tamu menginap berhasil dikirim.'
+              : 'Pengajuan izin mudik berhasil dikirim.',
+        ),
+      );
+    } on RepositoryException catch (e) {
+      emit(RoomTenantFailure(e.message));
+    } catch (e) {
+      emit(RoomTenantFailure('Gagal mengirim laporan tamu/izin: $e'));
     }
   }
 }
