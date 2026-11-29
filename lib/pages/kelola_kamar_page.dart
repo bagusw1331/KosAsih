@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../core/utils/formatters.dart';
+import '../data/models/kamar_model.dart';
+import '../logic/room_tenant_bloc/room_tenant_bloc.dart';
+import '../logic/room_tenant_bloc/room_tenant_event.dart';
+import '../logic/room_tenant_bloc/room_tenant_state.dart';
 import 'komplain_fasilitas_page.dart';
 
 /// Halaman Daftar & Kelola Kamar (mode Pemilik).
@@ -13,104 +19,15 @@ class KelolaKamarPage extends StatefulWidget {
   State<KelolaKamarPage> createState() => _KelolaKamarPageState();
 }
 
-enum _StatusKamar { siapHuni, terisi, perbaikan }
-
-class _DataKamar {
-  const _DataKamar({
-    required this.kode,
-    required this.lantai,
-    required this.subjudul,
-    required this.harga,
-    required this.labelHarga,
-    required this.fasilitas,
-    required this.status,
-    required this.catatan,
-    this.adaKomplainAktif = false,
-    this.nomorTiket,
-  });
-
-  final String kode;
-  final String lantai;
-  final String subjudul;
-  final String harga;
-  final String labelHarga;
-  final List<String> fasilitas;
-  final _StatusKamar status;
-  final String catatan;
-  final bool adaKomplainAktif;
-  final String? nomorTiket;
-}
-
 class _KelolaKamarPageState extends State<KelolaKamarPage> {
   final TextEditingController _searchController = TextEditingController();
-  int _filterIndex = 0; // 0 = Semua, 1 = Kosong, 2 = Terisi
+  int _filterIndex = 0; // 0 = Semua, 1 = Kosong, 2 = Terisi, 3 = Perbaikan
 
-  final List<_DataKamar> _daftarKamar = [
-    const _DataKamar(
-      kode: 'A-08',
-      lantai: 'Lt. 1',
-      subjudul: 'KosAsih Residence Sayap Timur',
-      harga: 'Rp 1.200.000',
-      labelHarga: 'Tarif Sewa Reguler',
-      fasilitas: [
-        'AC 1/2 PK',
-        'KM Dalam & Shower',
-        'Kasur Springbed No. 2',
-        'Wi-Fi 50 Mbps',
-        'Lemari Pakaian',
-      ],
-      status: _StatusKamar.siapHuni,
-      catatan:
-          'Siap Huni: Bersih & Kunci Tersedia di Kantor (Tidak ada kerusakan fisik).',
-    ),
-    const _DataKamar(
-      kode: 'B-09',
-      lantai: 'Lt. 2',
-      subjudul: 'KosAsih Sayap Barat (View Taman)',
-      harga: 'Rp 1.200.000',
-      labelHarga: 'Tarif Sewa Reguler',
-      fasilitas: [
-        'AC 1/2 PK',
-        'KM Dalam',
-        'Meja Belajar & Kursi',
-        'Kasur Springbed',
-        'Wi-Fi',
-      ],
-      status: _StatusKamar.siapHuni,
-      catatan:
-          'Siap Huni: Sirkulasi Udara Bagus, Jendela Menghadap Taman & Kolam Ikan.',
-    ),
-    const _DataKamar(
-      kode: 'A-04',
-      lantai: 'Lt. 1',
-      subjudul: 'Penghuni: Dimas Bagus (S.d Jan 2027)',
-      harga: 'Rp 1.200.000',
-      labelHarga: 'Sewa Terkontrak',
-      fasilitas: ['AC', 'KM Dalam', 'Kasur Springbed', 'Wi-Fi'],
-      status: _StatusKamar.terisi,
-      catatan:
-          'AC Tidak Dingin & Menetes ke lantai. Teknisi AC dijadwalkan datang hari ini pukul 14.00 WIB.',
-      adaKomplainAktif: true,
-      nomorTiket: 'Tiket #TC-2026-088',
-    ),
-    const _DataKamar(
-      kode: 'B-01',
-      lantai: 'Lt. 2',
-      subjudul: 'Penghuni: Sarah Kartika (S.d Nov 2026)',
-      harga: 'Rp 1.200.000',
-      labelHarga: 'Sewa Terkontrak',
-      fasilitas: [
-        'AC',
-        'KM Dalam',
-        'Kasur Springbed',
-        'Meja Kerja',
-        'Balkon Luar',
-      ],
-      status: _StatusKamar.terisi,
-      catatan:
-          'Kondisi Prima: Seluruh fasilitas dan kelistrikan berfungsi dengan normal.',
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    context.read<RoomTenantBloc>().add(const RoomTenantRequested());
+  }
 
   @override
   void dispose() {
@@ -118,21 +35,16 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
     super.dispose();
   }
 
-  List<_DataKamar> get _filteredKamar {
+  List<KamarModel> _filterRooms(List<KamarModel> rooms) {
     final query = _searchController.text.trim().toLowerCase();
-    return _daftarKamar.where((kamar) {
-      if (_filterIndex == 1 && kamar.status != _StatusKamar.siapHuni) {
-        return false;
-      }
-      if (_filterIndex == 2 && kamar.status != _StatusKamar.terisi) {
-        return false;
-      }
-      if (_filterIndex == 3 && kamar.status != _StatusKamar.perbaikan) {
-        return false;
-      }
+    return rooms.where((kamar) {
+      if (_filterIndex == 1 && kamar.statusKamar != 'siap_huni') return false;
+      if (_filterIndex == 2 && kamar.statusKamar != 'terisi') return false;
+      if (_filterIndex == 3 && kamar.statusKamar != 'perbaikan') return false;
       if (query.isEmpty) return true;
-      return kamar.kode.toLowerCase().contains(query) ||
-          kamar.subjudul.toLowerCase().contains(query) ||
+      return kamar.nomorKamar.toLowerCase().contains(query) ||
+          kamar.tipeKamar.toLowerCase().contains(query) ||
+          (kamar.namaPenghuni ?? '').toLowerCase().contains(query) ||
           kamar.fasilitas.any((f) => f.toLowerCase().contains(query));
     }).toList();
   }
@@ -141,12 +53,132 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(pesan)));
   }
 
-  void _konfirmasiHapus(_DataKamar kamar) {
+  void _tampilkanFormTambahKamar() {
+    final kodeCtrl = TextEditingController();
+    final tipeCtrl = TextEditingController();
+    final hargaCtrl = TextEditingController(text: '1200000');
+    final fasilitasCtrl = TextEditingController(
+      text: 'AC 1/2 PK, KM Dalam, Kasur Springbed, Wi-Fi',
+    );
+    int lantai = 1;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: const Text(
+            'Tambah Unit Kamar Baru',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: kodeCtrl,
+                  textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(
+                    labelText: 'Kode Kamar (misal: C-02)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<int>(
+                  initialValue: lantai,
+                  decoration: const InputDecoration(
+                    labelText: 'Lantai',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 1, child: Text('Lantai 1')),
+                    DropdownMenuItem(value: 2, child: Text('Lantai 2')),
+                    DropdownMenuItem(value: 3, child: Text('Lantai 3')),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) setDialogState(() => lantai = val);
+                  },
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: tipeCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Keterangan / Sayap Kamar',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: hargaCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Tarif Sewa Bulanan (Rp)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: fasilitasCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'Fasilitas (pisahkan dengan koma)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                final kode = kodeCtrl.text.trim();
+                if (kode.isEmpty) {
+                  _showSnackBar('Kode kamar wajib diisi.');
+                  return;
+                }
+                final harga =
+                    int.tryParse(hargaCtrl.text.replaceAll(RegExp(r'\D'), '')) ??
+                    1200000;
+                final fasilitas = fasilitasCtrl.text
+                    .split(',')
+                    .map((e) => e.trim())
+                    .where((e) => e.isNotEmpty)
+                    .toList();
+                Navigator.of(ctx).pop();
+                context.read<RoomTenantBloc>().add(
+                  RoomCreated(
+                    nomorKamar: kode,
+                    lantai: lantai,
+                    tipeKamar: tipeCtrl.text.trim(),
+                    hargaSewa: harga,
+                    fasilitas: fasilitas,
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF1545C7),
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Simpan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _konfirmasiHapus(KamarModel kamar) {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Hapus Kamar ${kamar.kode}?'),
+        title: Text('Hapus Kamar ${kamar.nomorKamar}?'),
         content: const Text(
           'Unit kamar ini akan dihapus dari daftar kamar KosAsih.',
         ),
@@ -158,8 +190,7 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
           ElevatedButton(
             onPressed: () {
               Navigator.of(ctx).pop();
-              setState(() => _daftarKamar.remove(kamar));
-              _showSnackBar('Kamar ${kamar.kode} dihapus.');
+              context.read<RoomTenantBloc>().add(RoomDeleted(kamar.idKamar));
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFDC2626),
@@ -174,420 +205,481 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
 
   @override
   Widget build(BuildContext context) {
-    final kamarList = _filteredKamar;
+    return BlocConsumer<RoomTenantBloc, RoomTenantState>(
+      listener: (context, state) {
+        if (state is RoomTenantLoaded && state.actionMessage != null) {
+          _showSnackBar(state.actionMessage!);
+        } else if (state is RoomTenantFailure) {
+          _showSnackBar(state.message);
+        }
+      },
+      builder: (context, state) {
+        final List<KamarModel> allRooms = state is RoomTenantLoaded
+            ? state.rooms
+            : const <KamarModel>[];
+        final totalKamar = allRooms.length;
+        final jumlahTerisi =
+            allRooms.where((r) => r.statusKamar == 'terisi').length;
+        final jumlahKosong =
+            allRooms.where((r) => r.statusKamar == 'siap_huni').length;
+        final jumlahPerbaikan =
+            allRooms.where((r) => r.statusKamar == 'perbaikan').length;
+        final okupansiPersen =
+            totalKamar == 0 ? 0 : ((jumlahTerisi / totalKamar) * 100).round();
+        final kamarList = _filterRooms(allRooms);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header
-              Row(
+        return Scaffold(
+          backgroundColor: const Color(0xFFF5F7FB),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: IconButton(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(
-                        Icons.arrow_back,
-                        size: 22,
-                        color: Color(0xFF111827),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Daftar & Kelola Kamar',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                  // Header
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: IconButton(
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(
+                            Icons.arrow_back,
+                            size: 22,
                             color: Color(0xFF111827),
                           ),
                         ),
-                        SizedBox(height: 2),
-                        Text(
-                          'KosAsih Residence • Master Data',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF6B7280),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
-                    onPressed: () => _showSnackBar(
-                      'Form tambah kamar baru siap dihubungkan ke backend.',
-                    ),
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text(
-                      'Tambah',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
                       ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1545C7),
-                      foregroundColor: Colors.white,
-                      surfaceTintColor: Colors.transparent,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      minimumSize: const Size(0, 36),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const CircleAvatar(
-                    radius: 17,
-                    backgroundColor: Color(0xFF1545C7),
-                    child: Icon(Icons.person, size: 18, color: Colors.white),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Banner Status Ketersediaan Kamar
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF2358E0), Color(0xFF1545C7)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x331545C7),
-                      blurRadius: 16,
-                      offset: Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: const [
-                            Icon(
-                              Icons.circle,
-                              size: 8,
-                              color: Color(0xFF4ADE80),
-                            ),
-                            SizedBox(width: 6),
+                      const SizedBox(width: 4),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              'STATUS KETERSEDIAAN KAMAR',
+                              'Daftar & Kelola Kamar',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.5,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0x26FFFFFF),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: const [
-                              Icon(
-                                Icons.calendar_today_outlined,
-                                size: 11,
-                                color: Colors.white,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                'Oktober 2026',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        _buildSummaryTile(
-                          icon: Icons.apartment,
-                          title: 'Total Kamar',
-                          value: '18',
-                          valueColor: Colors.white,
-                          subtitle: 'Unit KosAsih',
-                          subtitleColor: Colors.white70,
-                        ),
-                        const SizedBox(width: 8),
-                        _buildSummaryTile(
-                          icon: Icons.people_outline,
-                          title: 'Terisi',
-                          value: '16',
-                          valueColor: Colors.white,
-                          subtitle: '88% Okupansi',
-                          subtitleColor: const Color(0xFF4ADE80),
-                        ),
-                        const SizedBox(width: 8),
-                        _buildSummaryTile(
-                          icon: Icons.door_front_door_outlined,
-                          title: 'Kosong',
-                          value: '2',
-                          valueColor: const Color(0xFF4ADE80),
-                          subtitle: 'Siap Pasarkan',
-                          subtitleColor: Colors.white70,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0x18FFFFFF),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Row(
-                        children: const [
-                          Icon(
-                            Icons.sync,
-                            size: 14,
-                            color: Color(0xFF4ADE80),
-                          ),
-                          SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Sinkronisasi data kamar aktif',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.white70,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Search & Filter Button
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: (_) => setState(() {}),
-                      decoration: InputDecoration(
-                        hintText: 'Cari kode kamar (misal: A-04, B-09, AC)...',
-                        hintStyle: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF9CA3AF),
-                        ),
-                        prefixIcon: const Icon(
-                          Icons.search,
-                          color: Color(0xFF6B7280),
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: Color(0xFFE5E7EB),
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: Color(0xFF1545C7),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFFE5E7EB)),
-                    ),
-                    child: IconButton(
-                      onPressed: () =>
-                          _showSnackBar('Filter lanjutan kamar.'),
-                      icon: const Icon(
-                        Icons.tune,
-                        size: 20,
-                        color: Color(0xFF374151),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Filter Chips
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _buildFilterChip(
-                      label: 'Semua',
-                      count: 18,
-                      selected: _filterIndex == 0,
-                      onTap: () => setState(() => _filterIndex = 0),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildFilterChip(
-                      label: 'Kosong',
-                      count: 2,
-                      dotColor: const Color(0xFF22C55E),
-                      selected: _filterIndex == 1,
-                      onTap: () => setState(() => _filterIndex = 1),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildFilterChip(
-                      label: 'Terisi',
-                      count: 16,
-                      dotColor: const Color(0xFF1545C7),
-                      selected: _filterIndex == 2,
-                      onTap: () => setState(() => _filterIndex = 2),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildFilterChip(
-                      label: 'Perbaikan',
-                      count: 0,
-                      dotColor: const Color(0xFFF59E0B),
-                      selected: _filterIndex == 3,
-                      onTap: () => setState(() => _filterIndex = 3),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // Header List Kamar
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: const [
-                            Text(
-                              'Daftar Unit Kamar KosAsih ',
-                              style: TextStyle(
-                                fontSize: 15,
+                                fontSize: 16,
                                 fontWeight: FontWeight.bold,
                                 color: Color(0xFF111827),
                               ),
                             ),
+                            SizedBox(height: 2),
                             Text(
-                              '(18 Unit)',
+                              'KosAsih Residence • Master Data',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 11,
                                 color: Color(0xFF6B7280),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 3),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton.icon(
+                        onPressed: _tampilkanFormTambahKamar,
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text(
+                          'Tambah',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1545C7),
+                          foregroundColor: Colors.white,
+                          surfaceTintColor: Colors.transparent,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          minimumSize: const Size(0, 36),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const CircleAvatar(
+                        radius: 17,
+                        backgroundColor: Color(0xFF1545C7),
+                        child: Icon(
+                          Icons.person,
+                          size: 18,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Banner Status Ketersediaan Kamar
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF2358E0), Color(0xFF1545C7)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x331545C7),
+                          blurRadius: 16,
+                          offset: Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
                         Row(
-                          children: const [
-                            Icon(
-                              Icons.sort,
-                              size: 13,
-                              color: Color(0xFF15803D),
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(
+                                  Icons.circle,
+                                  size: 8,
+                                  color: Color(0xFF4ADE80),
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'STATUS KETERSEDIAAN KAMAR',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    letterSpacing: 0.5,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ],
                             ),
-                            SizedBox(width: 4),
-                            Text(
-                              'Prioritas Kamar Kosong Teratas',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF15803D),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0x26FFFFFF),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.calendar_today_outlined,
+                                    size: 11,
+                                    color: Colors.white,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Oktober 2026',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            _buildSummaryTile(
+                              icon: Icons.apartment,
+                              title: 'Total Kamar',
+                              value: '$totalKamar',
+                              valueColor: Colors.white,
+                              subtitle: 'Unit KosAsih',
+                              subtitleColor: Colors.white70,
+                            ),
+                            const SizedBox(width: 8),
+                            _buildSummaryTile(
+                              icon: Icons.people_outline,
+                              title: 'Terisi',
+                              value: '$jumlahTerisi',
+                              valueColor: Colors.white,
+                              subtitle: '$okupansiPersen% Okupansi',
+                              subtitleColor: const Color(0xFF4ADE80),
+                            ),
+                            const SizedBox(width: 8),
+                            _buildSummaryTile(
+                              icon: Icons.door_front_door_outlined,
+                              title: 'Kosong',
+                              value: '$jumlahKosong',
+                              valueColor: const Color(0xFF4ADE80),
+                              subtitle: 'Siap Pasarkan',
+                              subtitleColor: Colors.white70,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        InkWell(
+                          onTap: () => context
+                              .read<RoomTenantBloc>()
+                              .add(const RoomTenantRequested()),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0x18FFFFFF),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Row(
+                              children: [
+                                Icon(
+                                  Icons.sync,
+                                  size: 14,
+                                  color: Color(0xFF4ADE80),
+                                ),
+                                SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Sinkronisasi data kamar aktif',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.white70,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFE5E7EB)),
-                    ),
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      onPressed: () => _showSnackBar('Urutan default aktif.'),
-                      icon: const Icon(
-                        Icons.sort,
-                        size: 18,
-                        color: Color(0xFF4B5563),
+                  const SizedBox(height: 14),
+
+                  // Search & Filter Button
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            hintText:
+                                'Cari kode kamar (misal: A-04, B-09, AC)...',
+                            hintStyle: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF9CA3AF),
+                            ),
+                            prefixIcon: const Icon(
+                              Icons.search,
+                              color: Color(0xFF6B7280),
+                            ),
+                            filled: true,
+                            fillColor: Colors.white,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 12,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE5E7EB),
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: const BorderSide(
+                                color: Color(0xFF1545C7),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
+                      const SizedBox(width: 8),
+                      Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFE5E7EB)),
+                        ),
+                        child: IconButton(
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() => _filterIndex = 0);
+                          },
+                          icon: const Icon(
+                            Icons.tune,
+                            size: 20,
+                            color: Color(0xFF374151),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Filter Chips
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _buildFilterChip(
+                          label: 'Semua',
+                          count: totalKamar,
+                          selected: _filterIndex == 0,
+                          onTap: () => setState(() => _filterIndex = 0),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildFilterChip(
+                          label: 'Kosong',
+                          count: jumlahKosong,
+                          dotColor: const Color(0xFF22C55E),
+                          selected: _filterIndex == 1,
+                          onTap: () => setState(() => _filterIndex = 1),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildFilterChip(
+                          label: 'Terisi',
+                          count: jumlahTerisi,
+                          dotColor: const Color(0xFF1545C7),
+                          selected: _filterIndex == 2,
+                          onTap: () => setState(() => _filterIndex = 2),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildFilterChip(
+                          label: 'Perbaikan',
+                          count: jumlahPerbaikan,
+                          dotColor: const Color(0xFFF59E0B),
+                          selected: _filterIndex == 3,
+                          onTap: () => setState(() => _filterIndex = 3),
+                        ),
+                      ],
                     ),
                   ),
+                  const SizedBox(height: 18),
+
+                  // Header List Kamar
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Text(
+                                  'Daftar Unit Kamar KosAsih ',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF111827),
+                                  ),
+                                ),
+                                Text(
+                                  '($totalKamar Unit)',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF6B7280),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            const Row(
+                              children: [
+                                Icon(
+                                  Icons.sort,
+                                  size: 13,
+                                  color: Color(0xFF15803D),
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Prioritas Kamar Kosong Teratas',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF15803D),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFE5E7EB)),
+                        ),
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          onPressed: () =>
+                              _showSnackBar('Urutan kamar kosong teratas aktif.'),
+                          icon: const Icon(
+                            Icons.sort,
+                            size: 18,
+                            color: Color(0xFF4B5563),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  if (state is RoomTenantLoading && allRooms.isEmpty)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(32),
+                        child: CircularProgressIndicator(),
+                      ),
+                    )
+                  else if (kamarList.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE5E7EB)),
+                      ),
+                      child: const Center(
+                        child: Text(
+                          'Tidak ada kamar sesuai filter.',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    ...kamarList.map(
+                      (kamar) => Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: _buildRoomCard(kamar),
+                      ),
+                    ),
                 ],
               ),
-              const SizedBox(height: 14),
-
-              // Daftar Kartu Kamar
-              ...kamarList.map(
-                (kamar) => Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: _buildRoomCard(kamar),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -711,8 +803,12 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
     );
   }
 
-  Widget _buildRoomCard(_DataKamar kamar) {
-    final bool isKosong = kamar.status == _StatusKamar.siapHuni;
+  Widget _buildRoomCard(KamarModel kamar) {
+    final bool isKosong = kamar.statusKamar == 'siap_huni';
+    final String subjudul = kamar.namaPenghuni != null &&
+            kamar.namaPenghuni!.isNotEmpty
+        ? 'Penghuni: ${kamar.namaPenghuni}${kamar.tglSelesaiSewa != null ? ' (${kamar.tglSelesaiSewa})' : ''}'
+        : kamar.tipeKamar;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -731,7 +827,6 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header Kamar
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -746,7 +841,7 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  kamar.kode,
+                  kamar.nomorKamar,
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -762,7 +857,7 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
                     Row(
                       children: [
                         Text(
-                          'Kamar ${kamar.kode}',
+                          'Kamar ${kamar.nomorKamar}',
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -780,7 +875,7 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            kamar.lantai,
+                            'Lt. ${kamar.lantai}',
                             style: const TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
@@ -792,7 +887,7 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      kamar.subjudul,
+                      subjudul,
                       style: const TextStyle(
                         fontSize: 11,
                         color: Color(0xFF6B7280),
@@ -825,7 +920,6 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
           ),
           const SizedBox(height: 12),
 
-          // Tarif Sewa
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
@@ -836,7 +930,7 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  kamar.labelHarga,
+                  isKosong ? 'Tarif Sewa Reguler' : 'Sewa Terkontrak',
                   style: const TextStyle(
                     fontSize: 11,
                     color: Color(0xFF6B7280),
@@ -847,7 +941,7 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      kamar.harga,
+                      AppFormatters.formatRupiah(kamar.hargaSewa),
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
@@ -867,7 +961,6 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
           ),
           const SizedBox(height: 12),
 
-          // Fasilitas
           if (isKosong) ...[
             const Text(
               'FASILITAS KAMAR',
@@ -920,7 +1013,6 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
           ),
           const SizedBox(height: 12),
 
-          // Banner Status Fisik / Komplain
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(10),
@@ -968,7 +1060,8 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
                               ),
                             ),
                           Text(
-                            kamar.catatan,
+                            kamar.catatanKondisi ??
+                                'Kondisi normal dan siap digunakan.',
                             style: TextStyle(
                               fontSize: 11,
                               color: kamar.adaKomplainAktif
@@ -981,12 +1074,12 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
                     ),
                   ],
                 ),
-                if (kamar.nomorTiket != null) ...[
+                if (kamar.nomorTiketKomplain != null) ...[
                   const SizedBox(height: 4),
                   Align(
                     alignment: Alignment.centerRight,
                     child: Text(
-                      kamar.nomorTiket!,
+                      kamar.nomorTiketKomplain!,
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
@@ -1000,13 +1093,12 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
           ),
           const SizedBox(height: 12),
 
-          // Tombol Aksi
           if (isKosong) ...[
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
                 onPressed: () => _showSnackBar(
-                  'Isi penghuni baru untuk Kamar ${kamar.kode}.',
+                  'Isi penghuni baru untuk Kamar ${kamar.nomorKamar} lewat menu Daftar/Data Penghuni.',
                 ),
                 icon: const Icon(Icons.person_add_alt_1, size: 16),
                 label: const Text(
@@ -1031,7 +1123,7 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () =>
-                        _showSnackBar('Edit detail Kamar ${kamar.kode}.'),
+                        _showSnackBar('Edit detail Kamar ${kamar.nomorKamar}.'),
                     icon: const Icon(Icons.edit_outlined, size: 14),
                     label: const Text(
                       'Edit Kamar',
@@ -1084,7 +1176,7 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
                         Navigator.of(context)
                             .pushNamed(KomplainFasilitasPage.routeName);
                       } else {
-                        _showSnackBar('Detail fisik Kamar ${kamar.kode}.');
+                        _showSnackBar('Detail fisik Kamar ${kamar.nomorKamar}.');
                       }
                     },
                     icon: Icon(
@@ -1125,7 +1217,7 @@ class _KelolaKamarPageState extends State<KelolaKamarPage> {
                 Expanded(
                   child: OutlinedButton.icon(
                     onPressed: () =>
-                        _showSnackBar('Edit detail Kamar ${kamar.kode}.'),
+                        _showSnackBar('Edit detail Kamar ${kamar.nomorKamar}.'),
                     icon: const Icon(Icons.edit_outlined, size: 14),
                     label: const Text(
                       'Edit Kamar',

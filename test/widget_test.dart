@@ -118,11 +118,11 @@ void main() {
   testWidgets('beranda penghuni dan dashboard pemilik bisa dirender', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: BerandaKosAsihPage()));
+    await _pumpWithBlocs(tester, const BerandaKosAsihPage());
     expect(find.text('Halo, Bagus Wihandono 👋'), findsOneWidget);
     expect(find.text('Menu Utama Penghuni'), findsOneWidget);
 
-    await tester.pumpWidget(const MaterialApp(home: DashboardPemilikPage()));
+    await _pumpWithBlocs(tester, const DashboardPemilikPage());
     expect(find.text('Selamat Datang, Bu Asih 👋'), findsOneWidget);
     expect(find.text('Tindakan Mendesak'), findsOneWidget);
   });
@@ -130,11 +130,11 @@ void main() {
   testWidgets('data penghuni dan aturan denda bisa dirender', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: DataPenghuniPage()));
+    await _pumpWithBlocs(tester, const DataPenghuniPage());
     expect(find.text('Data Penghuni & Pantauan Tamu'), findsOneWidget);
     expect(find.text('Bagus Wihandono'), findsOneWidget);
 
-    await tester.pumpWidget(const MaterialApp(home: AturanDendaPage()));
+    await _pumpWithBlocs(tester, const AturanDendaPage());
     expect(find.text('Aturan dan Tarif Denda'), findsOneWidget);
     expect(find.text('Dimas Anggara'), findsOneWidget);
   });
@@ -170,7 +170,7 @@ void main() {
   testWidgets('tagihan, riwayat tiket, dan pembayaran bisa dirender', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: RincianTagihanPage()));
+    await _pumpWithBlocs(tester, const RincianTagihanPage());
     expect(find.text('Rincian Tagihan'), findsOneWidget);
     expect(find.text('Rp 1.290.000'), findsOneWidget);
     expect(find.text('Transfer Bank (BCA)'), findsOneWidget);
@@ -196,8 +196,7 @@ void main() {
     expect(find.text('Bagus Wihandono'), findsOneWidget);
     expect(find.text('Raka Pratama'), findsOneWidget);
 
-    await tester.pumpWidget(const MaterialApp(home: KelolaKamarPage()));
-    await tester.pumpAndSettle();
+    await _pumpWithBlocs(tester, const KelolaKamarPage());
     expect(find.text('Daftar & Kelola Kamar'), findsOneWidget);
     expect(find.text('Kamar A-08'), findsOneWidget);
     expect(find.text('Kamar B-09'), findsOneWidget);
@@ -212,10 +211,12 @@ void main() {
     );
 
     navigator.pushReplacementNamed(DashboardPemilikPage.routeName);
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Selamat Datang, Bu Asih 👋'), findsOneWidget);
 
     await tester.tap(find.text('Verifikasi'));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Verifikasi Bukti Pembayaran'), findsOneWidget);
 
@@ -224,14 +225,17 @@ void main() {
     expect(find.text('Menu Kelola & Pengaturan Kos'), findsOneWidget);
 
     navigator.pushReplacementNamed(BerandaKosAsihPage.routeName);
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Halo, Bagus Wihandono 👋'), findsOneWidget);
 
     await tester.tap(find.text('Tagihan'));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Rincian Tagihan'), findsOneWidget);
 
     await tester.tap(find.text('Aduan'));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Laporan / Aduan'), findsOneWidget);
   });
