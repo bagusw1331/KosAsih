@@ -77,10 +77,7 @@ class _MenuKelolaPageState extends State<MenuKelolaPage> {
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
-  void _showInfoDialog({
-    required String title,
-    required List<String> lines,
-  }) {
+  void _showInfoDialog({required String title, required List<String> lines}) {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -132,21 +129,19 @@ class _MenuKelolaPageState extends State<MenuKelolaPage> {
             nmidQris: 'ID10260639281928',
           );
 
-    final String namaPemilik =
-        (user != null && user.namaUser.trim().isNotEmpty)
-            ? user.namaUser.trim()
-            : pengaturan.namaPemilik;
-    final String emailPemilik =
-        (user != null && user.email.trim().isNotEmpty)
-            ? user.email.trim()
-            : pengaturan.emailPemilik;
-    final String noWaPemilik =
-        (user != null && user.noWa.trim().isNotEmpty)
-            ? user.noWa.trim()
-            : pengaturan.noWaPemilik;
+    final String namaPemilik = (user != null && user.namaUser.trim().isNotEmpty)
+        ? user.namaUser.trim()
+        : pengaturan.namaPemilik;
+    final String emailPemilik = (user != null && user.email.trim().isNotEmpty)
+        ? user.email.trim()
+        : pengaturan.emailPemilik;
+    final String noWaPemilik = (user != null && user.noWa.trim().isNotEmpty)
+        ? user.noWa.trim()
+        : pengaturan.noWaPemilik;
 
-    final List<KamarModel> rooms =
-        roomState is RoomTenantLoaded ? roomState.rooms : const <KamarModel>[];
+    final List<KamarModel> rooms = roomState is RoomTenantLoaded
+        ? roomState.rooms
+        : const <KamarModel>[];
     final List<UserModel> tenants = roomState is RoomTenantLoaded
         ? roomState.tenants
         : const <UserModel>[];
@@ -591,7 +586,9 @@ class _MenuKelolaPageState extends State<MenuKelolaPage> {
                 title: 'Aturan & Tarif Denda Otomatis',
                 subtitle:
                     '${AppFormatters.formatRupiah(pengaturan.tarifDendaHarian)}/hari • Jatuh tempo setiap tgl ${pengaturan.tglJatuhTempoBulanan}',
-                badgeText: pengaturan.dendaOtomatisAktif ? 'Aktif >' : 'Nonaktif >',
+                badgeText: pengaturan.dendaOtomatisAktif
+                    ? 'Aktif >'
+                    : 'Nonaktif >',
                 badgeColor: pengaturan.dendaOtomatisAktif
                     ? const Color(0xFFDCFCE7)
                     : const Color(0xFFF3F4F6),
@@ -683,9 +680,20 @@ class _MenuKelolaPageState extends State<MenuKelolaPage> {
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton.icon(
-                  onPressed: () {
-                    context.read<AuthBloc>().add(const AuthLogoutRequested());
-                    Navigator.of(context).pushNamedAndRemoveUntil(
+                  onPressed: () async {
+                    final AuthBloc authBloc = context.read<AuthBloc>();
+                    final NavigatorState navigator = Navigator.of(context);
+                    final bool wasLoggedIn = authBloc.state is AuthSuccess;
+                    authBloc.add(const AuthLogoutRequested());
+                    if (wasLoggedIn) {
+                      // Nunggu logout selesai dulu, biar halaman login nggak
+                      // keburu redirect balik karena state masih AuthSuccess.
+                      await authBloc.stream.firstWhere(
+                        (AuthState state) => state is AuthInitial,
+                      );
+                    }
+                    if (!mounted) return;
+                    navigator.pushNamedAndRemoveUntil(
                       LoginKosAsihPage.routeName,
                       (_) => false,
                     );
@@ -788,62 +796,65 @@ class _MenuKelolaPageState extends State<MenuKelolaPage> {
               ),
             ],
           ),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 22, color: iconColor),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF111827),
-                  ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF6B7280),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: badgeColor,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: borderColor),
-            ),
-            child: Text(
-              badgeText,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
-                color: badgeTextColor,
+                child: Icon(icon, size: 22, color: iconColor),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: badgeColor,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Text(
+                  badgeText,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: badgeTextColor,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
         ),
       ),
     );

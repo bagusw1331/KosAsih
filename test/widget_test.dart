@@ -14,6 +14,7 @@ import 'package:kostasih_mobile/logic/room_tenant_bloc/room_tenant_bloc.dart';
 import 'package:kostasih_mobile/logic/room_tenant_bloc/room_tenant_event.dart';
 import 'package:kostasih_mobile/logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import 'package:kostasih_mobile/logic/ticket_fcm_bloc/ticket_fcm_event.dart';
+import 'package:kostasih_mobile/widgets/kosasih_bottom_nav.dart';
 import 'package:kostasih_mobile/main.dart';
 import 'package:kostasih_mobile/pages/aturan_denda_page.dart';
 import 'package:kostasih_mobile/pages/beranda_penghuni_page.dart';
@@ -341,5 +342,59 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Selamat Datang, Bu Asih 👋'), findsOneWidget);
+  });
+
+  testWidgets('logout dari menu kelola kembali ke halaman login', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const KosAsihApp());
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byType(TextField).first,
+      'admin.buasih@kosasih.com',
+    );
+    await tester.enterText(find.byType(TextField).last, 'password');
+    await tester.tap(find.text('MASUK'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Selamat Datang, Bu Asih 👋'), findsOneWidget);
+
+    await tester.tap(find.text('Kelola'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Menu Kelola & Pengaturan Kos'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('LOGOUT'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('LOGOUT'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.text('MASUK'), findsOneWidget);
+    expect(find.text('Menu Kelola & Pengaturan Kos'), findsNothing);
+  });
+
+  testWidgets('navbar pemilik tanpa badge palsu saat halaman tidak mengirim '
+      'jumlah', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(bottomNavigationBar: PemilikBottomNav(currentIndex: 0)),
+      ),
+    );
+
+    final BottomNavigationBar nav = tester.widget<BottomNavigationBar>(
+      find.byType(BottomNavigationBar),
+    );
+    final Badge verifikasi = nav.items[1].icon as Badge;
+    final Badge komplain = nav.items[2].icon as Badge;
+
+    expect(verifikasi.isLabelVisible, isFalse);
+    expect(komplain.isLabelVisible, isFalse);
   });
 }

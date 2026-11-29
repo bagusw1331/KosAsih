@@ -12,8 +12,8 @@ class PemilikBottomNav extends StatelessWidget {
   const PemilikBottomNav({
     super.key,
     required this.currentIndex,
-    this.verifikasiBadge = 2,
-    this.komplainBadge = 1,
+    this.verifikasiBadge = 0,
+    this.komplainBadge = 0,
     this.onTap,
   });
 
