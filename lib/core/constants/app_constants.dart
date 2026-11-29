@@ -1,12 +1,29 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
 /// Konstanta bersama aplikasi KosAsih.
-///
-/// TODO: Isi nilai konstanta sesuai kontrak backend dan desain final aplikasi.
 abstract final class AppConstants {
-  static const String baseUrl = '';
+  /// Override saat build/run via `--dart-define=API_BASE_URL=http://...`
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: '',
+  );
+
+  /// Deteksi apakah kode sedang berjalan di dalam `flutter test`.
+  static bool get isTestEnv =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  /// Base URL otomatis sesuai platform jika `API_BASE_URL` tidak diisi.
+  static String get resolvedBaseUrl {
+    if (baseUrl.isNotEmpty) return baseUrl;
+    if (kIsWeb) return 'http://127.0.0.1:8000/api';
+    if (Platform.isAndroid) return 'http://10.0.2.2:8000/api';
+    return 'http://127.0.0.1:8000/api';
+  }
 
   static const String rolePemilik = 'pemilik';
   static const String rolePenghuni = 'penghuni';
 
-  // TODO: Lengkapi palet warna utama KosAsih.
-  static const int primaryColorValue = 0xFF176B87;
+  static const int primaryColorValue = 0xFF1545C7;
 }

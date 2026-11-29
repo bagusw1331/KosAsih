@@ -5,7 +5,6 @@ import '../data/models/komplain_model.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_event.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
-import '../widgets/kosasih_bottom_nav.dart';
 
 /// Riwayat dan progres tiket aduan penghuni.
 class RiwayatTiketPage extends StatefulWidget {

@@ -1,10 +1,40 @@
-/// Event kerangka untuk AuthBloc.
-sealed class AuthEvent {}
+/// Event untuk AuthBloc.
+sealed class AuthEvent {
+  const AuthEvent();
+}
 
-class AuthStarted extends AuthEvent {}
+class AuthStarted extends AuthEvent {
+  const AuthStarted();
+}
 
-class AuthLoginRequested extends AuthEvent {}
+class AuthLoginRequested extends AuthEvent {
+  const AuthLoginRequested({
+    required this.email,
+    required this.password,
+  });
 
-class AuthRegisterRequested extends AuthEvent {}
+  final String email;
+  final String password;
+}
 
-class AuthLogoutRequested extends AuthEvent {}
+class AuthRegisterRequested extends AuthEvent {
+  const AuthRegisterRequested({
+    required this.nama,
+    required this.email,
+    required this.noWa,
+    required this.password,
+    required this.role,
+    this.kodeKamar,
+  });
+
+  final String nama;
+  final String email;
+  final String noWa;
+  final String password;
+  final String role;
+  final String? kodeKamar;
+}
+
+class AuthLogoutRequested extends AuthEvent {
+  const AuthLogoutRequested();
+}

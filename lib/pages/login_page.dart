@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../logic/auth_bloc/auth_bloc.dart';
+import '../logic/auth_bloc/auth_event.dart';
+import '../logic/auth_bloc/auth_state.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_text_link.dart';
+import 'beranda_penghuni_page.dart';
 import 'dashboard_pemilik_page.dart';
 import 'register_page.dart';
 
@@ -40,13 +45,9 @@ class _LoginKosAsihPageState extends State<LoginKosAsihPage> {
       return;
     }
 
-    // TODO: ganti dengan proses autentikasi (API / Firebase) saat sudah ada.
-    _showSnackBar('Login berhasil sebagai $email.');
-
-    // Masuk ke dashboard setelah kredensial terisi.
-    Navigator.of(
-      context,
-    ).pushReplacementNamed(DashboardPemilikPage.routeName);
+    context.read<AuthBloc>().add(
+      AuthLoginRequested(email: email, password: password),
+    );
   }
 
   /// Pindah ke halaman Daftar Akun.
@@ -62,7 +63,21 @@ class _LoginKosAsihPageState extends State<LoginKosAsihPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return BlocListener<AuthBloc, AuthState>(
+      listener: (BuildContext context, AuthState state) {
+        if (state is AuthSuccess) {
+          if (state.message != null) {
+            _showSnackBar(state.message!);
+          }
+          final String targetRoute = state.user.isPemilik
+              ? DashboardPemilikPage.routeName
+              : BerandaKosAsihPage.routeName;
+          Navigator.of(context).pushReplacementNamed(targetRoute);
+        } else if (state is AuthFailure) {
+          _showSnackBar(state.message);
+        }
+      },
+      child: Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
@@ -181,6 +196,7 @@ class _LoginKosAsihPageState extends State<LoginKosAsihPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

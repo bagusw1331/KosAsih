@@ -241,7 +241,7 @@ CREATE TABLE `kostASIH_tr_notifikasi` (
 
 -- ============================================================================
 -- DATA DUMMY (Sinkron dengan seluruh tampilan & BLoC KosAsih)
--- Password contoh (bcrypt dari "secretPassword123"):
+-- Password contoh (bcrypt dari "password"):
 -- $2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi
 -- ============================================================================
 

@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../logic/auth_bloc/auth_bloc.dart';
+import '../logic/auth_bloc/auth_event.dart';
+import '../logic/auth_bloc/auth_state.dart';
 import '../theme/app_colors.dart';
 import '../widgets/app_text_field.dart';
 import '../widgets/app_text_link.dart';
@@ -60,9 +64,16 @@ class _RegisterKosAsihPageState extends State<RegisterKosAsihPage> {
       return;
     }
 
-    // TODO: ganti dengan proses registrasi (API / Firebase) saat sudah ada.
-    _showSnackBar('Pendaftaran $email berhasil. Silakan masuk.');
-    _backToLogin();
+    context.read<AuthBloc>().add(
+      AuthRegisterRequested(
+        nama: name,
+        email: email,
+        noWa: _phoneController.text.trim(),
+        password: password,
+        role: 'penghuni',
+        kodeKamar: _roomController.text.trim(),
+      ),
+    );
   }
 
   /// Kembali ke halaman login.
@@ -86,7 +97,16 @@ class _RegisterKosAsihPageState extends State<RegisterKosAsihPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return BlocListener<AuthBloc, AuthState>(
+      listener: (BuildContext context, AuthState state) {
+        if (state is AuthRegistered) {
+          _showSnackBar(state.message);
+          _backToLogin();
+        } else if (state is AuthFailure) {
+          _showSnackBar(state.message);
+        }
+      },
+      child: Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
@@ -390,6 +410,7 @@ class _RegisterKosAsihPageState extends State<RegisterKosAsihPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

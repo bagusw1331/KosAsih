@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import 'logic/auth_bloc/auth_bloc.dart';
+import 'logic/auth_bloc/auth_event.dart';
+import 'logic/billing_bloc/billing_bloc.dart';
+import 'logic/billing_bloc/billing_event.dart';
 import 'logic/payment_verify_bloc/payment_verify_bloc.dart';
 import 'logic/payment_verify_bloc/payment_verify_event.dart';
+import 'logic/room_tenant_bloc/room_tenant_bloc.dart';
+import 'logic/room_tenant_bloc/room_tenant_event.dart';
 import 'logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import 'logic/ticket_fcm_bloc/ticket_fcm_event.dart';
 import 'pages/aturan_denda_page.dart';
@@ -34,6 +40,15 @@ class KosAsihApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider<AuthBloc>(
+          create: (_) => AuthBloc()..add(const AuthStarted()),
+        ),
+        BlocProvider<BillingBloc>(
+          create: (_) => BillingBloc()..add(const BillingRequested()),
+        ),
+        BlocProvider<RoomTenantBloc>(
+          create: (_) => RoomTenantBloc()..add(const RoomTenantRequested()),
+        ),
         BlocProvider<PaymentVerifyBloc>(
           create: (_) =>
               PaymentVerifyBloc()..add(const PaymentVerificationRequested()),

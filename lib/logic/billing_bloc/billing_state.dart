@@ -1,10 +1,33 @@
-/// State kerangka untuk BillingBloc.
-sealed class BillingState {}
+import '../../data/models/pembayaran_model.dart';
+import '../../data/models/pengaturan_model.dart';
 
-class BillingInitial extends BillingState {}
+/// State untuk BillingBloc.
+sealed class BillingState {
+  const BillingState();
+}
 
-class BillingLoading extends BillingState {}
+class BillingInitial extends BillingState {
+  const BillingInitial();
+}
 
-class BillingLoaded extends BillingState {}
+class BillingLoading extends BillingState {
+  const BillingLoading();
+}
 
-class BillingFailure extends BillingState {}
+class BillingLoaded extends BillingState {
+  const BillingLoaded({
+    required this.pengaturan,
+    required this.tagihanList,
+    this.actionMessage,
+  });
+
+  final PengaturanModel pengaturan;
+  final List<PembayaranModel> tagihanList;
+  final String? actionMessage;
+}
+
+class BillingFailure extends BillingState {
+  const BillingFailure(this.message);
+
+  final String message;
+}

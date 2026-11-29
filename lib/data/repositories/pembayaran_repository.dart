@@ -1,14 +1,19 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+
+import '../../core/network/dio_client.dart';
 import '../models/pembayaran_model.dart';
 import '../services/fcm_service.dart';
 import 'repository_exception.dart';
 
 class PembayaranRepository {
-  PembayaranRepository({FcmService? fcmService})
-    : _fcmService = fcmService ?? FcmService.instance;
+  PembayaranRepository({FcmService? fcmService, DioClient? dioClient})
+    : _fcmService = fcmService ?? FcmService.instance,
+      _dioClient = dioClient ?? DioClient.instance;
 
   final FcmService _fcmService;
+  final DioClient _dioClient;
 
   final List<PembayaranModel> _items = [
     const PembayaranModel(
@@ -67,6 +72,20 @@ class PembayaranRepository {
   ];
 
   Future<List<PembayaranModel>> fetchDaftarPembayaran() async {
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.get<Map<String, dynamic>>(
+          '/pembayaran',
+        );
+        final rawList = (response.data?['data'] as List<dynamic>? ?? <dynamic>[]);
+        return rawList
+            .map((e) => PembayaranModel.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
+    }
+
     await Future<void>.delayed(const Duration(milliseconds: 300));
     return List<PembayaranModel>.unmodifiable(_items);
   }
@@ -82,8 +101,30 @@ class PembayaranRepository {
       allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
     );
 
-    await Future<void>.delayed(const Duration(milliseconds: 400));
     final fileName = fileBukti.path.split(Platform.pathSeparator).last;
+
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final formData = FormData.fromMap(<String, dynamic>{
+          'metode_pembayaran': metodePembayaran,
+          'bukti': await MultipartFile.fromFile(
+            fileBukti.path,
+            filename: fileName,
+          ),
+        });
+        final response = await _dioClient.dio.post<Map<String, dynamic>>(
+          '/pembayaran/$idPembayaran/upload-bukti',
+          data: formData,
+        );
+        return PembayaranModel.fromJson(
+          response.data?['data'] as Map<String, dynamic>,
+        );
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 400));
     final index = _items.indexWhere((e) => e.idPembayaran == idPembayaran);
 
     if (index == -1) {
@@ -120,6 +161,27 @@ class PembayaranRepository {
 
   /// Pemilik menyetujui bukti bayar (menunggu_verifikasi -> lunas + E-Kuitansi)
   Future<PembayaranModel> verifikasiPembayaran(int idPembayaran) async {
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.post<Map<String, dynamic>>(
+          '/pembayaran/$idPembayaran/verifikasi',
+        );
+        final updated = PembayaranModel.fromJson(
+          response.data?['data'] as Map<String, dynamic>,
+        );
+        await _fcmService.sendPushNotification(
+          title: 'Pembayaran Diverifikasi (Lunas)',
+          body:
+              'Pembayaran kamar ${updated.kodeKamar} telah disetujui. E-Kwitansi PDF siap diunduh.',
+          type: 'pembayaran',
+          targetId: updated.idPembayaran,
+        );
+        return updated;
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
+    }
+
     await Future<void>.delayed(const Duration(milliseconds: 350));
     final index = _items.indexWhere((e) => e.idPembayaran == idPembayaran);
     if (index == -1) {
@@ -153,6 +215,30 @@ class PembayaranRepository {
   }) async {
     if (alasanPenolakan.trim().isEmpty) {
       throw const RepositoryException('Alasan penolakan wajib diisi.');
+    }
+
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.post<Map<String, dynamic>>(
+          '/pembayaran/$idPembayaran/tolak',
+          data: <String, dynamic>{
+            'alasan_penolakan': alasanPenolakan.trim(),
+          },
+        );
+        final updated = PembayaranModel.fromJson(
+          response.data?['data'] as Map<String, dynamic>,
+        );
+        await _fcmService.sendPushNotification(
+          title: 'Bukti Pembayaran Ditolak',
+          body:
+              'Bukti kamar ${updated.kodeKamar} ditolak: ${alasanPenolakan.trim()}. Silakan unggah ulang.',
+          type: 'pembayaran',
+          targetId: updated.idPembayaran,
+        );
+        return updated;
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
     }
 
     await Future<void>.delayed(const Duration(milliseconds: 350));

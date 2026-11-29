@@ -1,6 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:kostasih_mobile/logic/auth_bloc/auth_bloc.dart';
+import 'package:kostasih_mobile/logic/auth_bloc/auth_event.dart';
+import 'package:kostasih_mobile/logic/billing_bloc/billing_bloc.dart';
+import 'package:kostasih_mobile/logic/billing_bloc/billing_event.dart';
+import 'package:kostasih_mobile/logic/payment_verify_bloc/payment_verify_bloc.dart';
+import 'package:kostasih_mobile/logic/payment_verify_bloc/payment_verify_event.dart';
+import 'package:kostasih_mobile/logic/room_tenant_bloc/room_tenant_bloc.dart';
+import 'package:kostasih_mobile/logic/room_tenant_bloc/room_tenant_event.dart';
+import 'package:kostasih_mobile/logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
+import 'package:kostasih_mobile/logic/ticket_fcm_bloc/ticket_fcm_event.dart';
 import 'package:kostasih_mobile/main.dart';
 import 'package:kostasih_mobile/pages/aturan_denda_page.dart';
 import 'package:kostasih_mobile/pages/beranda_penghuni_page.dart';
@@ -17,6 +28,36 @@ import 'package:kostasih_mobile/pages/dashboard_pemilik_page.dart';
 import 'package:kostasih_mobile/pages/data_penghuni_page.dart';
 import 'package:kostasih_mobile/pages/kelola_kamar_page.dart';
 import 'package:kostasih_mobile/pages/verifikasi_pembayaran_page.dart';
+
+Widget _wrapWithBlocs(Widget child) {
+  return MultiBlocProvider(
+    providers: [
+      BlocProvider<AuthBloc>(
+        create: (_) => AuthBloc()..add(const AuthStarted()),
+      ),
+      BlocProvider<BillingBloc>(
+        create: (_) => BillingBloc()..add(const BillingRequested()),
+      ),
+      BlocProvider<RoomTenantBloc>(
+        create: (_) => RoomTenantBloc()..add(const RoomTenantRequested()),
+      ),
+      BlocProvider<PaymentVerifyBloc>(
+        create: (_) =>
+            PaymentVerifyBloc()..add(const PaymentVerificationRequested()),
+      ),
+      BlocProvider<TicketFcmBloc>(
+        create: (_) => TicketFcmBloc()..add(const TicketRequested()),
+      ),
+    ],
+    child: MaterialApp(home: child),
+  );
+}
+
+Future<void> _pumpWithBlocs(WidgetTester tester, Widget child) async {
+  await tester.pumpWidget(_wrapWithBlocs(child));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   testWidgets('menampilkan halaman utama KosAsih', (WidgetTester tester) async {
@@ -54,16 +95,20 @@ void main() {
     expect(find.text('Daftar Sebagai'), findsOneWidget);
   });
 
-  testWidgets('login mengarah ke dashboard pemilik', (
+  testWidgets('login mengarah ke dashboard pemilik atau beranda penghuni', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const KosAsihApp());
     tester.state<NavigatorState>(find.byType(Navigator)).pushNamed('/login');
     await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField).first, 'bagus@email.com');
+    await tester.enterText(
+      find.byType(TextField).first,
+      'admin.buasih@kosasih.com',
+    );
     await tester.enterText(find.byType(TextField).last, 'password');
     await tester.tap(find.text('MASUK'));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
     expect(find.text('Selamat Datang, Bu Asih 👋'), findsOneWidget);
@@ -101,7 +146,7 @@ void main() {
     expect(find.text('Menu Kelola & Pengaturan Kos'), findsOneWidget);
     expect(find.text('Daftar & Kelola Kamar'), findsOneWidget);
 
-    await tester.pumpWidget(const MaterialApp(home: KomplainFasilitasPage()));
+    await _pumpWithBlocs(tester, const KomplainFasilitasPage());
     expect(find.text('Komplain Fasilitas'), findsWidgets);
     expect(find.text('Laporan Kerusakan Masuk'), findsOneWidget);
   });
@@ -109,11 +154,11 @@ void main() {
   testWidgets('papan pengumuman, laporan aduan, dan login v2 bisa dirender', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: PapanPengumumanPage()));
+    await _pumpWithBlocs(tester, const PapanPengumumanPage());
     expect(find.text('Papan Pengumuman & Siaran Massal'), findsOneWidget);
     expect(find.text('Daftar Pengumuman Aktif'), findsOneWidget);
 
-    await tester.pumpWidget(const MaterialApp(home: LaporanAduanPage()));
+    await _pumpWithBlocs(tester, const LaporanAduanPage());
     expect(find.text('Laporan / Aduan'), findsOneWidget);
     expect(find.text('Buat Laporan Baru'), findsOneWidget);
 
@@ -130,28 +175,29 @@ void main() {
     expect(find.text('Rp 1.290.000'), findsOneWidget);
     expect(find.text('Transfer Bank (BCA)'), findsOneWidget);
 
-    await tester.pumpWidget(const MaterialApp(home: RiwayatTiketPage()));
+    await _pumpWithBlocs(tester, const RiwayatTiketPage());
     expect(find.text('Riwayat & Progres Tiket'), findsOneWidget);
-    expect(find.text('AC kurang dingin & menetes'), findsOneWidget);
+    expect(find.text('AC Tidak Dingin & Menetes'), findsOneWidget);
 
-    await tester.pumpWidget(const MaterialApp(home: PembayaranTransferPage()));
+    await _pumpWithBlocs(tester, const PembayaranTransferPage());
     expect(find.text('TOTAL YANG HARUS DITRANSFER'), findsOneWidget);
     expect(find.text('Transfer ke Rekening BCA'), findsOneWidget);
 
-    await tester.pumpWidget(const MaterialApp(home: PembayaranQrisPage()));
+    await _pumpWithBlocs(tester, const PembayaranQrisPage());
     expect(find.text('PT KOSASIH SEJAHTERA UTAMA'), findsOneWidget);
-    expect(find.text('Rp 1.290.000'), findsOneWidget);
+    expect(find.text('Rp 1.200.000'), findsOneWidget);
   });
 
   testWidgets('verifikasi pembayaran dan kelola kamar bisa dirender', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: VerifikasiPembayaranPage()));
+    await _pumpWithBlocs(tester, const VerifikasiPembayaranPage());
     expect(find.text('Verifikasi Bukti Pembayaran'), findsOneWidget);
     expect(find.text('Bagus Wihandono'), findsOneWidget);
     expect(find.text('Raka Pratama'), findsOneWidget);
 
     await tester.pumpWidget(const MaterialApp(home: KelolaKamarPage()));
+    await tester.pumpAndSettle();
     expect(find.text('Daftar & Kelola Kamar'), findsOneWidget);
     expect(find.text('Kamar A-08'), findsOneWidget);
     expect(find.text('Kamar B-09'), findsOneWidget);

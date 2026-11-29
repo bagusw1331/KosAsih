@@ -1,14 +1,19 @@
 import 'dart:io';
 
+import 'package:dio/dio.dart';
+
+import '../../core/network/dio_client.dart';
 import '../models/komplain_model.dart';
 import '../services/fcm_service.dart';
 import 'repository_exception.dart';
 
 class KomplainRepository {
-  KomplainRepository({FcmService? fcmService})
-    : _fcmService = fcmService ?? FcmService.instance;
+  KomplainRepository({FcmService? fcmService, DioClient? dioClient})
+    : _fcmService = fcmService ?? FcmService.instance,
+      _dioClient = dioClient ?? DioClient.instance;
 
   final FcmService _fcmService;
+  final DioClient _dioClient;
 
   final List<KomplainModel> _items = [
     const KomplainModel(
@@ -46,6 +51,20 @@ class KomplainRepository {
   ];
 
   Future<List<KomplainModel>> fetchDaftarKomplain() async {
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.get<Map<String, dynamic>>(
+          '/komplain',
+        );
+        final rawList = (response.data?['data'] as List<dynamic>? ?? <dynamic>[]);
+        return rawList
+            .map((e) => KomplainModel.fromJson(e as Map<String, dynamic>))
+            .toList();
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
+    }
+
     await Future<void>.delayed(const Duration(milliseconds: 300));
     return List<KomplainModel>.unmodifiable(_items);
   }
@@ -73,6 +92,34 @@ class KomplainRepository {
         allowedExtensions: const ['jpg', 'jpeg', 'png'],
       );
       namaFoto = fotoKerusakan.path.split(Platform.pathSeparator).last;
+    }
+
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final map = <String, dynamic>{
+          'id_user': idUser,
+          'id_kamar': idKamar,
+          'kategori_fasilitas': kategoriFasilitas,
+          'prioritas': 'Prioritas Tinggi',
+          'judul_komplain': judulKomplain.trim(),
+          'deskripsi_komplain': deskripsiKomplain.trim(),
+        };
+        if (fotoKerusakan != null && namaFoto != null) {
+          map['foto'] = await MultipartFile.fromFile(
+            fotoKerusakan.path,
+            filename: namaFoto,
+          );
+        }
+        final response = await _dioClient.dio.post<Map<String, dynamic>>(
+          '/komplain',
+          data: FormData.fromMap(map),
+        );
+        return KomplainModel.fromJson(
+          response.data?['data'] as Map<String, dynamic>,
+        );
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
     }
 
     await Future<void>.delayed(const Duration(milliseconds: 350));
@@ -104,6 +151,38 @@ class KomplainRepository {
     required String statusBaru,
     required String catatanTeknisi,
   }) async {
+    final statusLabel = statusBaru == 'sedang_diperbaiki'
+        ? 'Sedang Diperbaiki'
+        : statusBaru == 'selesai'
+        ? 'Selesai'
+        : 'Menunggu';
+
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.patch<Map<String, dynamic>>(
+          '/komplain/$idKomplain/status',
+          data: <String, dynamic>{
+            'status_komplain': statusBaru,
+            'catatan_komplain': catatanTeknisi.trim(),
+          },
+        );
+        final updated = KomplainModel.fromJson(
+          response.data?['data'] as Map<String, dynamic>,
+        );
+        await _fcmService.sendPushNotification(
+          title: 'Update Tiket ${updated.kodeTiket}: $statusLabel',
+          body: catatanTeknisi.trim().isNotEmpty
+              ? catatanTeknisi.trim()
+              : 'Status laporan "${updated.judulKomplain}" diperbarui menjadi $statusLabel.',
+          type: 'komplain',
+          targetId: updated.idKomplain,
+        );
+        return updated;
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
+    }
+
     await Future<void>.delayed(const Duration(milliseconds: 350));
     final index = _items.indexWhere((e) => e.idKomplain == idKomplain);
     if (index == -1) {
@@ -118,12 +197,6 @@ class KomplainRepository {
           : current.catatanKomplain,
     );
     _items[index] = updated;
-
-    final statusLabel = statusBaru == 'sedang_diperbaiki'
-        ? 'Sedang Diperbaiki'
-        : statusBaru == 'selesai'
-        ? 'Selesai'
-        : 'Menunggu';
 
     await _fcmService.sendPushNotification(
       title: 'Update Tiket ${current.kodeTiket}: $statusLabel',

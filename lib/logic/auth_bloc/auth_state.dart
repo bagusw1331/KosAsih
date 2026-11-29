@@ -1,10 +1,40 @@
-/// State kerangka untuk AuthBloc.
-sealed class AuthState {}
+import '../../data/models/user_model.dart';
 
-class AuthInitial extends AuthState {}
+/// State untuk AuthBloc.
+sealed class AuthState {
+  const AuthState();
+}
 
-class AuthLoading extends AuthState {}
+class AuthInitial extends AuthState {
+  const AuthInitial();
+}
 
-class AuthSuccess extends AuthState {}
+class AuthLoading extends AuthState {
+  const AuthLoading();
+}
 
-class AuthFailure extends AuthState {}
+class AuthSuccess extends AuthState {
+  const AuthSuccess({
+    required this.user,
+    this.message,
+  });
+
+  final UserModel user;
+  final String? message;
+}
+
+class AuthRegistered extends AuthState {
+  const AuthRegistered({
+    required this.user,
+    required this.message,
+  });
+
+  final UserModel user;
+  final String message;
+}
+
+class AuthFailure extends AuthState {
+  const AuthFailure(this.message);
+
+  final String message;
+}
