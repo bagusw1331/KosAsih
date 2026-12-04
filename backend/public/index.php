@@ -49,7 +49,7 @@ function saveUpload(string $field, string $subDir, array $allowedExt): ?string
         respond(422, ['message' => 'Ukuran file melebihi batas 5 MB.']);
     }
 
-    $targetDir = __DIR__ . '/uploads/' . $subDir;
+    $targetDir = dirname(__DIR__) . '/storage/uploads/' . $subDir;
     if (!is_dir($targetDir)) {
         mkdir($targetDir, 0775, true);
     }
@@ -69,10 +69,60 @@ if ($scriptDir !== '' && $scriptDir !== '/' && str_starts_with($uriPath, $script
 }
 $path = '/' . trim($uriPath, '/');
 
+/**
+ * Mengembalikan claims JWT dari header Authorization, atau HTTP 401 bila
+ * token tidak ada / tidak valid / kedaluwarsa.
+ */
+function authClaims(): array
+{
+    $token = JwtAuth::bearerToken();
+    $claims = $token !== null ? JwtAuth::decode($token) : null;
+    if ($claims === null) {
+        respond(401, ['message' => 'Token tidak valid atau kedaluwarsa.']);
+    }
+    return $claims;
+}
+
+/** Menolak permintaan bila peran peminta bukan $role (HTTP 403). */
+function requireRole(array $claims, string $role): void
+{
+    if (($claims['role'] ?? '') !== $role) {
+        respond(403, ['message' => 'Akses ditolak untuk peran Anda.']);
+    }
+}
+
+/** true bila peminta adalah pemilik kos. */
+function isPemilik(array $claims): bool
+{
+    return ($claims['role'] ?? '') === 'pemilik';
+}
+
+/** true bila peminta adalah penghuni kos. */
+function isPenghuni(array $claims): bool
+{
+    return ($claims['role'] ?? '') === 'penghuni';
+}
+
 try {
     $pdo = Database::connection();
 
-    // ------------------------------------------------------------------------
+    // --------------------------------------------------------------------
+    // Gate autentikasi: seluruh endpoint di luar daftar terbuka wajib
+    // menyertakan token JWT yang valid (SK-04 / SK-05).
+    // --------------------------------------------------------------------
+    $openPaths = [
+        'GET /',
+        'GET /api/health',
+        'POST /api/auth/login',
+        'POST /api/auth/register',
+        'POST /api/auth/reset-password',
+    ];
+    $claims = null;
+    if (!in_array("{$method} {$path}", $openPaths, true)) {
+        $claims = authClaims();
+    }
+
+    // --------------------------------------------------------------------
     // Health Check
     // ------------------------------------------------------------------------
     if ($method === 'GET' && ($path === '/api/health' || $path === '/')) {
@@ -242,9 +292,7 @@ try {
 
     if ($method === 'POST' && $path === '/api/auth/fcm-token') {
         $body = jsonBody();
-        $token = JwtAuth::bearerToken();
-        $claims = $token !== null ? JwtAuth::decode($token) : null;
-        $idUser = $claims !== null ? (int) $claims['sub'] : (int) ($body['id_user'] ?? 0);
+        $idUser = (int) $claims['sub'];
         $fcmToken = trim((string) ($body['fcm_token'] ?? ''));
 
         if ($idUser <= 0 || $fcmToken === '') {
@@ -259,6 +307,9 @@ try {
 
     if ($method === 'GET' && $path === '/api/notifikasi') {
         $idUser = isset($_GET['id_user']) ? (int) $_GET['id_user'] : 0;
+        if (isPenghuni($claims)) {
+            $idUser = (int) $claims['sub'];
+        }
         if ($idUser > 0) {
             $stmt = $pdo->prepare(
                 'SELECT * FROM kostasih_tr_notifikasi
@@ -280,6 +331,18 @@ try {
     // Pembayaran & Verifikasi
     // ------------------------------------------------------------------------
     if ($method === 'GET' && $path === '/api/pembayaran') {
+        if (isPenghuni($claims)) {
+            $stmt = $pdo->prepare(
+                'SELECT p.*, k.nomor_kamar, k.tipe_kamar, u.nama_user
+                 FROM kostasih_tr_pembayaran p
+                 JOIN kostasih_md_kamar k ON k.id_kamar = p.id_kamar
+                 JOIN kostasih_md_user u ON u.id_user = p.id_user
+                 WHERE p.id_user = :uid
+                 ORDER BY p.id_pembayaran DESC'
+            );
+            $stmt->execute(['uid' => (int) $claims['sub']]);
+            respond(200, ['data' => $stmt->fetchAll()]);
+        }
         $rows = $pdo->query(
             'SELECT p.*, k.nomor_kamar, k.tipe_kamar, u.nama_user
              FROM kostasih_tr_pembayaran p
@@ -293,6 +356,13 @@ try {
     if ($method === 'POST' && preg_match('#^/api/pembayaran/(\d+)/upload-bukti$#', $path, $m)) {
         $id = (int) $m[1];
         $body = jsonBody();
+        if (isPenghuni($claims)) {
+            $own = $pdo->prepare('SELECT id_pembayaran FROM kostasih_tr_pembayaran WHERE id_pembayaran = :id AND id_user = :uid LIMIT 1');
+            $own->execute(['id' => $id, 'uid' => (int) $claims['sub']]);
+            if (!$own->fetch()) {
+                respond(403, ['message' => 'Anda hanya boleh mengunggah bukti untuk tagihan milik sendiri.']);
+            }
+        }
         $metode = trim((string) ($body['metode_pembayaran'] ?? 'Transfer Bank BCA'));
         if (stripos($metode, 'qris') !== false) {
             $metode = 'QRIS Instan';
@@ -332,6 +402,7 @@ try {
     }
 
     if ($method === 'POST' && preg_match('#^/api/pembayaran/(\d+)/verifikasi$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
         $id = (int) $m[1];
         $stmt = $pdo->prepare(
             'SELECT p.*, k.nomor_kamar FROM kostasih_tr_pembayaran p
@@ -377,6 +448,7 @@ try {
     }
 
     if ($method === 'POST' && preg_match('#^/api/pembayaran/(\d+)/tolak$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
         $id = (int) $m[1];
         $body = jsonBody();
         $alasan = trim((string) ($body['alasan_penolakan'] ?? ''));
@@ -424,6 +496,7 @@ try {
     }
 
     if ($method === 'POST' && preg_match('#^/api/pembayaran/(\d+)/bebaskan-denda$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
         $id = (int) $m[1];
         $pdo->prepare(
             'UPDATE kostasih_tr_pembayaran
@@ -437,6 +510,7 @@ try {
     }
 
     if ($method === 'POST' && preg_match('#^/api/pembayaran/(\d+)/ingatkan$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
         $id = (int) $m[1];
         $stmt = $pdo->prepare(
             'SELECT p.*, k.nomor_kamar, u.nama_user FROM kostasih_tr_pembayaran p
@@ -466,6 +540,18 @@ try {
     // Komplain Fasilitas
     // ------------------------------------------------------------------------
     if ($method === 'GET' && $path === '/api/komplain') {
+        if (isPenghuni($claims)) {
+            $stmt = $pdo->prepare(
+                'SELECT c.*, k.nomor_kamar, u.nama_user
+                 FROM kostasih_tr_komplain c
+                 JOIN kostasih_md_kamar k ON k.id_kamar = c.id_kamar
+                 JOIN kostasih_md_user u ON u.id_user = c.id_user
+                 WHERE c.id_user = :uid
+                 ORDER BY c.id_komplain DESC'
+            );
+            $stmt->execute(['uid' => (int) $claims['sub']]);
+            respond(200, ['data' => $stmt->fetchAll()]);
+        }
         $rows = $pdo->query(
             'SELECT c.*, k.nomor_kamar, u.nama_user
              FROM kostasih_tr_komplain c
@@ -478,7 +564,7 @@ try {
 
     if ($method === 'POST' && $path === '/api/komplain') {
         $body = jsonBody();
-        $idUser = (int) ($body['id_user'] ?? 12);
+        $idUser = isPenghuni($claims) ? (int) $claims['sub'] : (int) ($body['id_user'] ?? 12);
         $idKamar = (int) ($body['id_kamar'] ?? 4);
         $kategori = trim((string) ($body['kategori_fasilitas'] ?? 'Fasilitas Umum'));
         $prioritas = ($body['prioritas'] ?? 'Prioritas Tinggi') === 'Normal' ? 'Normal' : 'Prioritas Tinggi';
@@ -519,6 +605,7 @@ try {
     }
 
     if ($method === 'PATCH' && preg_match('#^/api/komplain/(\d+)/status$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
         $id = (int) $m[1];
         $body = jsonBody();
         $status = (string) ($body['status_komplain'] ?? 'sedang_diperbaiki');
@@ -570,6 +657,7 @@ try {
     }
 
     if ($method === 'POST' && $path === '/api/pengumuman') {
+        requireRole($claims, 'pemilik');
         $body = jsonBody();
         $judul = trim((string) ($body['judul_pengumuman'] ?? ''));
         $isi = trim((string) ($body['isi_pengumuman'] ?? ''));
@@ -598,6 +686,7 @@ try {
     }
 
     if ($method === 'PUT' && preg_match('#^/api/pengumuman/(\d+)$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
         $id = (int) $m[1];
         $body = jsonBody();
         $judul = trim((string) ($body['judul_pengumuman'] ?? ''));
@@ -626,6 +715,7 @@ try {
     }
 
     if ($method === 'DELETE' && preg_match('#^/api/pengumuman/(\d+)$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
         $id = (int) $m[1];
         $pdo->prepare('DELETE FROM kostasih_tr_pengumuman WHERE id_pengumuman = :id')->execute(['id' => $id]);
         respond(200, ['message' => 'Pengumuman dihapus.']);
@@ -652,6 +742,7 @@ try {
     }
 
     if ($method === 'POST' && $path === '/api/kamar') {
+        requireRole($claims, 'pemilik');
         $body = jsonBody();
         $nomor = strtoupper(trim((string) ($body['nomor_kamar'] ?? '')));
         $lantai = (int) ($body['lantai'] ?? 1);
@@ -683,6 +774,7 @@ try {
     }
 
     if ($method === 'PUT' && preg_match('#^/api/kamar/(\d+)$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
         $id = (int) $m[1];
         $body = jsonBody();
         $nomor = strtoupper(trim((string) ($body['nomor_kamar'] ?? '')));
@@ -749,12 +841,14 @@ try {
     }
 
     if ($method === 'DELETE' && preg_match('#^/api/kamar/(\d+)$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
         $id = (int) $m[1];
         $pdo->prepare('DELETE FROM kostasih_md_kamar WHERE id_kamar = :id')->execute(['id' => $id]);
         respond(200, ['message' => 'Kamar berhasil dihapus.']);
     }
 
     if ($method === 'GET' && $path === '/api/penghuni') {
+        requireRole($claims, 'pemilik');
         $rows = $pdo->query(
             'SELECT u.id_user, u.nama_user, u.email, u.no_wa, u.kontak_darurat, u.pekerjaan, u.role, u.status_akun,
                     h.id_kamar, k.nomor_kamar, k.lantai, h.tgl_mulai_sewa, h.tgl_selesai_sewa, h.status_sewa
@@ -772,6 +866,7 @@ try {
     }
 
     if ($method === 'POST' && $path === '/api/penghuni') {
+        requireRole($claims, 'pemilik');
         $body = jsonBody();
         $nama = trim((string) ($body['nama_user'] ?? ''));
         $email = strtolower(trim((string) ($body['email'] ?? '')));
@@ -878,6 +973,7 @@ try {
     }
 
     if ($method === 'POST' && preg_match('#^/api/penghuni/(\d+)/pindah$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
         $idUser = (int) $m[1];
         $body = jsonBody();
         $idKamarBaru = (int) ($body['id_kamar_baru'] ?? 0);
@@ -954,6 +1050,7 @@ try {
     }
 
     if ($method === 'POST' && preg_match('#^/api/penghuni/(\d+)/checkout$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
         $idUser = (int) $m[1];
         $stmt = $pdo->prepare('SELECT id_kamar FROM kostasih_tr_hunian WHERE id_user = :uid AND status_sewa <> "check_out" LIMIT 1');
         $stmt->execute(['uid' => $idUser]);
@@ -969,6 +1066,18 @@ try {
     }
 
     if ($method === 'GET' && $path === '/api/tamu') {
+        if (isPenghuni($claims)) {
+            $stmt = $pdo->prepare(
+                'SELECT t.*, k.nomor_kamar, u.nama_user
+                 FROM kostasih_tr_tamu_izin t
+                 JOIN kostasih_md_kamar k ON k.id_kamar = t.id_kamar
+                 JOIN kostasih_md_user u ON u.id_user = t.id_user
+                 WHERE t.id_user = :uid
+                 ORDER BY t.id_tamu DESC'
+            );
+            $stmt->execute(['uid' => (int) $claims['sub']]);
+            respond(200, ['data' => $stmt->fetchAll()]);
+        }
         $rows = $pdo->query(
             'SELECT t.*, k.nomor_kamar, u.nama_user
              FROM kostasih_tr_tamu_izin t
@@ -981,6 +1090,9 @@ try {
 
     if ($method === 'POST' && $path === '/api/tamu') {
         $body = jsonBody();
+        if (isPenghuni($claims)) {
+            $body['id_user'] = (int) $claims['sub'];
+        }
         $idUser = (int) ($body['id_user'] ?? 0);
         $idKamar = (int) ($body['id_kamar'] ?? 0);
         $jenis = trim((string) ($body['jenis_laporan'] ?? 'tamu_menginap'));
@@ -1060,6 +1172,7 @@ try {
     }
 
     if ($method === 'PUT' && $path === '/api/pengaturan/denda') {
+        requireRole($claims, 'pemilik');
         $body = jsonBody();
         $aktif = !empty($body['denda_otomatis_aktif']) ? 1 : 0;
         $tgl = (int) ($body['tgl_jatuh_tempo_bulanan'] ?? 10);
@@ -1082,6 +1195,42 @@ try {
 
         $row = $pdo->query('SELECT * FROM kostasih_md_pengaturan WHERE id_pengaturan = 1')->fetch();
         respond(200, ['data' => $row]);
+    }
+
+    // --------------------------------------------------------------------
+    // Berkas unggahan terproteksi: GET /api/berkas/{subdir}/{nama}
+    // --------------------------------------------------------------------
+    if ($method === 'GET' && preg_match('#^/api/berkas/([a-z]+)/([A-Za-z0-9._-]+)$#', $path, $m)) {
+        $subDir = $m[1];
+        $fileName = $m[2];
+        $table = $subDir === 'bukti'
+            ? 'kostasih_tr_pembayaran'
+            : ($subDir === 'komplain' ? 'kostasih_tr_komplain' : null);
+        $column = $subDir === 'bukti' ? 'bukti_pembayaran' : 'foto_komplain';
+        if ($table === null) {
+            respond(404, ['message' => 'Berkas tidak ditemukan.']);
+        }
+
+        $stmt = $pdo->prepare("SELECT * FROM {$table} WHERE {$column} = :nama LIMIT 1");
+        $stmt->execute(['nama' => $fileName]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            respond(404, ['message' => 'Berkas tidak ditemukan.']);
+        }
+        if (isPenghuni($claims) && (int) $row['id_user'] !== (int) $claims['sub']) {
+            respond(403, ['message' => 'Akses berkas ditolak.']);
+        }
+
+        $filePath = dirname(__DIR__) . '/storage/uploads/' . $subDir . '/' . $fileName;
+        if (!is_file($filePath)) {
+            respond(404, ['message' => 'Berkas tidak ditemukan.']);
+        }
+        $ext = strtolower(pathinfo($filePath, PATHINFO_EXTENSION));
+        $types = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'pdf' => 'application/pdf'];
+        header('Content-Type: ' . ($types[$ext] ?? 'application/octet-stream'));
+        header('Content-Length: ' . (string) filesize($filePath));
+        readfile($filePath);
+        exit;
     }
 
     respond(404, ['message' => "Endpoint {$method} {$path} tidak ditemukan."]);

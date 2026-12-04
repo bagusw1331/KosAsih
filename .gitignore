@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Berkas unggahan runtime (bukti bayar, foto komplain) tidak disimpan di repo
+backend/storage/uploads/
