@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../../data/services/fcm_service.dart';
 
@@ -20,6 +21,8 @@ final class TicketCreated extends TicketFcmEvent {
     required this.judulKomplain,
     required this.deskripsiKomplain,
     this.fotoKerusakan,
+    this.fotoBytes,
+    this.fotoName,
   });
 
   final int idUser;
@@ -30,6 +33,8 @@ final class TicketCreated extends TicketFcmEvent {
   final String judulKomplain;
   final String deskripsiKomplain;
   final File? fotoKerusakan;
+  final Uint8List? fotoBytes;
+  final String? fotoName;
 }
 
 final class TicketUpdated extends TicketFcmEvent {

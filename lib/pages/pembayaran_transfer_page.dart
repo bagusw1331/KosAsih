@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -26,9 +28,12 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
   static const int _maxFileBytes = 5 * 1024 * 1024; // 5 MB
 
   File? _selectedFile;
+  Uint8List? _selectedBytes;
   String? _fileName;
   int? _fileSizeBytes;
   String? _fileError;
+
+  bool get _hasFile => _selectedFile != null || _selectedBytes != null;
 
   Future<void> _salinRekening(BuildContext context) async {
     await Clipboard.setData(const ClipboardData(text: '1234567890'));
@@ -49,15 +54,15 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
       if (files.isEmpty) return;
 
       final picked = files.single;
-      if (picked.path == null || picked.path!.trim().isEmpty) {
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty) {
         setState(() {
-          _fileError = 'Lokasi file tidak dapat dibaca.';
+          _fileError = 'File tidak dapat dibaca.';
         });
         return;
       }
 
-      final file = File(picked.path!);
-      final size = await file.length();
+      final size = bytes.length;
       if (size > _maxFileBytes) {
         setState(() {
           _fileError = 'Ukuran file melebihi batas maksimal 5 MB.';
@@ -65,8 +70,14 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
         return;
       }
 
+      File? file;
+      if (!kIsWeb && picked.path != null && picked.path!.trim().isNotEmpty) {
+        file = File(picked.path!);
+      }
+
       setState(() {
         _selectedFile = file;
+        _selectedBytes = bytes;
         _fileName = picked.name;
         _fileSizeBytes = size;
         _fileError = null;
@@ -81,6 +92,7 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
   void _hapusFileBukti() {
     setState(() {
       _selectedFile = null;
+      _selectedBytes = null;
       _fileName = null;
       _fileSizeBytes = null;
       _fileError = null;
@@ -109,7 +121,7 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
   }
 
   void _kirimBukti(BuildContext context, PembayaranModel? targetTagihan) {
-    if (_selectedFile == null) {
+    if (!_hasFile) {
       setState(() {
         _fileError = 'Wajib melampirkan bukti struk transfer terlebih dahulu.';
       });
@@ -127,7 +139,9 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
     context.read<PaymentVerifyBloc>().add(
       PaymentProofSubmitted(
         idPembayaran: idTagihan,
-        fileBukti: _selectedFile!,
+        fileBukti: _selectedFile,
+        fileBytes: _selectedBytes,
+        fileName: _fileName,
         metodePembayaran: 'Transfer Bank BCA',
       ),
     );
@@ -224,7 +238,7 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
             : 'Periode Okt 2026';
 
         final displayFileName = _fileName ?? 'Belum ada file dipilih';
-        final displayFileMeta = _selectedFile != null && _fileSizeBytes != null
+        final displayFileMeta = _hasFile && _fileSizeBytes != null
             ? '${_formatUkuranFile(_fileSizeBytes!)}  •  Terlampir'
             : 'Wajib pilih file JPG, PNG, atau PDF (Maks. 5 MB)';
 
@@ -557,10 +571,10 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
                               displayFileMeta,
                               style: TextStyle(
                                 fontSize: 10,
-                                color: _selectedFile != null
+                                color: _hasFile
                                     ? const Color(0xFF16A34A)
                                     : const Color(0xFF64748B),
-                                fontWeight: _selectedFile != null
+                                fontWeight: _hasFile
                                     ? FontWeight.bold
                                     : FontWeight.normal,
                               ),
@@ -579,7 +593,7 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
                         ),
                       ),
                       IconButton(
-                        onPressed: isSubmitting || _selectedFile == null
+                        onPressed: isSubmitting || !_hasFile
                             ? null
                             : _hapusFileBukti,
                         tooltip: 'Hapus file',

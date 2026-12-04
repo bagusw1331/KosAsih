@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:kostasih_mobile/data/models/user_model.dart';
+import 'package:kostasih_mobile/data/repositories/pembayaran_repository.dart';
 import 'package:kostasih_mobile/data/services/session_storage_service.dart';
 import 'package:kostasih_mobile/logic/auth_bloc/auth_bloc.dart';
 import 'package:kostasih_mobile/logic/auth_bloc/auth_event.dart';
@@ -341,5 +344,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Selamat Datang, Bu Asih 👋'), findsOneWidget);
+  });
+
+  test('upload bukti pembayaran mendukung upload berbasis bytes (Web)', () async {
+    final repo = PembayaranRepository();
+    final updated = await repo.uploadBuktiPembayaran(
+      idPembayaran: 101,
+      fileBytes: Uint8List.fromList([137, 80, 78, 71]),
+      fileName: 'bukti_qris_web.png',
+      metodePembayaran: 'QRIS',
+    );
+    expect(updated.buktiPembayaran, 'bukti_qris_web.png');
+    expect(updated.statusPembayaran, 'menunggu_verifikasi');
   });
 }

@@ -41,6 +41,8 @@ class PaymentVerifyBloc extends Bloc<PaymentVerifyEvent, PaymentVerifyState> {
       await _repository.uploadBuktiPembayaran(
         idPembayaran: event.idPembayaran,
         fileBukti: event.fileBukti,
+        fileBytes: event.fileBytes,
+        fileName: event.fileName,
         metodePembayaran: event.metodePembayaran,
       );
       final list = await _repository.fetchDaftarPembayaran();

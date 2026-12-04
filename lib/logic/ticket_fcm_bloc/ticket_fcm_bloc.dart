@@ -75,6 +75,8 @@ class TicketFcmBloc extends Bloc<TicketFcmEvent, TicketFcmState> {
         judulKomplain: event.judulKomplain,
         deskripsiKomplain: event.deskripsiKomplain,
         fotoKerusakan: event.fotoKerusakan,
+        fotoBytes: event.fotoBytes,
+        fotoName: event.fotoName,
       );
       final komplain = await _komplainRepository.fetchDaftarKomplain();
       final pengumuman = await _pengumumanRepository.fetchDaftarPengumuman();

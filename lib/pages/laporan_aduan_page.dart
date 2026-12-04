@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -37,9 +39,12 @@ class _LaporanAduanPageState extends State<LaporanAduanPage> {
   final TextEditingController _deskripsiController = TextEditingController();
 
   File? _fotoFile;
+  Uint8List? _fotoBytes;
   String? _fotoName;
   int? _fotoSizeBytes;
   String? _formError;
+
+  bool get _hasFoto => _fotoFile != null || _fotoBytes != null;
 
   @override
   void dispose() {
@@ -59,13 +64,13 @@ class _LaporanAduanPageState extends State<LaporanAduanPage> {
       if (files.isEmpty) return;
 
       final picked = files.single;
-      if (picked.path == null || picked.path!.trim().isEmpty) {
-        setState(() => _formError = 'Lokasi foto tidak dapat dibaca.');
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty) {
+        setState(() => _formError = 'Foto tidak dapat dibaca.');
         return;
       }
 
-      final file = File(picked.path!);
-      final size = await file.length();
+      final size = bytes.length;
       if (size > _maxFileBytes) {
         setState(
           () => _formError = 'Ukuran foto melebihi batas maksimal 5 MB.',
@@ -73,8 +78,14 @@ class _LaporanAduanPageState extends State<LaporanAduanPage> {
         return;
       }
 
+      File? file;
+      if (!kIsWeb && picked.path != null && picked.path!.trim().isNotEmpty) {
+        file = File(picked.path!);
+      }
+
       setState(() {
         _fotoFile = file;
+        _fotoBytes = bytes;
         _fotoName = picked.name;
         _fotoSizeBytes = size;
         _formError = null;
@@ -87,6 +98,7 @@ class _LaporanAduanPageState extends State<LaporanAduanPage> {
   void _hapusFotoKerusakan() {
     setState(() {
       _fotoFile = null;
+      _fotoBytes = null;
       _fotoName = null;
       _fotoSizeBytes = null;
       _formError = null;
@@ -124,6 +136,8 @@ class _LaporanAduanPageState extends State<LaporanAduanPage> {
         judulKomplain: judul,
         deskripsiKomplain: deskripsi,
         fotoKerusakan: _fotoFile,
+        fotoBytes: _fotoBytes,
+        fotoName: _fotoName,
       ),
     );
 
@@ -443,13 +457,13 @@ class _LaporanAduanPageState extends State<LaporanAduanPage> {
                           children: [
                             _buildLabel('Foto Bukti Kerusakan Fisik'),
                             Text(
-                              _fotoFile != null
+                              _hasFoto
                                   ? '1 Foto Terpilih'
                                   : 'Opsional (Maks. 5MB)',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: _fotoFile != null
+                                color: _hasFoto
                                     ? const Color(0xFF16A34A)
                                     : const Color(0xFF64748B),
                               ),
@@ -466,7 +480,7 @@ class _LaporanAduanPageState extends State<LaporanAduanPage> {
                           ),
                           child: Column(
                             children: [
-                              if (_fotoFile != null) ...[
+                              if (_hasFoto) ...[
                                 Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
@@ -477,12 +491,31 @@ class _LaporanAduanPageState extends State<LaporanAduanPage> {
                                     children: [
                                       ClipRRect(
                                         borderRadius: BorderRadius.circular(8),
-                                        child: Image.file(
-                                          _fotoFile!,
-                                          width: 50,
-                                          height: 50,
-                                          fit: BoxFit.cover,
-                                        ),
+                                        child: _fotoBytes != null
+                                            ? Image.memory(
+                                                _fotoBytes!,
+                                                width: 50,
+                                                height: 50,
+                                                fit: BoxFit.cover,
+                                              )
+                                            : (kIsWeb || _fotoFile == null
+                                                ? Container(
+                                                    width: 50,
+                                                    height: 50,
+                                                    color: const Color(
+                                                      0xFFDBEAFE,
+                                                    ),
+                                                    child: const Icon(
+                                                      Icons.image,
+                                                      color: Color(0xFF1D4ED8),
+                                                    ),
+                                                  )
+                                                : Image.file(
+                                                    _fotoFile!,
+                                                    width: 50,
+                                                    height: 50,
+                                                    fit: BoxFit.cover,
+                                                  )),
                                       ),
                                       const SizedBox(width: 10),
                                       Expanded(

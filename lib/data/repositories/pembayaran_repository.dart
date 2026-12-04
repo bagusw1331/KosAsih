@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -93,24 +94,40 @@ class PembayaranRepository {
   /// Penghuni mengunggah bukti transfer/QRIS (belum_bayar -> menunggu_verifikasi)
   Future<PembayaranModel> uploadBuktiPembayaran({
     required int idPembayaran,
-    required File fileBukti,
+    File? fileBukti,
+    Uint8List? fileBytes,
+    String? fileName,
     required String metodePembayaran,
   }) async {
-    FileUploadValidator.validate(
-      fileBukti,
-      allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
-    );
-
-    final fileName = fileBukti.path.split(Platform.pathSeparator).last;
+    late final String resolvedName;
+    if (fileBytes != null && fileName != null && fileName.trim().isNotEmpty) {
+      resolvedName = fileName.trim();
+      FileUploadValidator.validateBytes(
+        fileName: resolvedName,
+        sizeBytes: fileBytes.length,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+      );
+    } else if (fileBukti != null) {
+      FileUploadValidator.validate(
+        fileBukti,
+        allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
+      );
+      resolvedName = fileBukti.path.split(Platform.pathSeparator).last;
+    } else {
+      throw const RepositoryException('File bukti pembayaran wajib dipilih.');
+    }
 
     if (_dioClient.isRemoteEnabled) {
       try {
+        final MultipartFile multipartFile = fileBytes != null
+            ? MultipartFile.fromBytes(fileBytes, filename: resolvedName)
+            : await MultipartFile.fromFile(
+                fileBukti!.path,
+                filename: resolvedName,
+              );
         final formData = FormData.fromMap(<String, dynamic>{
           'metode_pembayaran': metodePembayaran,
-          'bukti': await MultipartFile.fromFile(
-            fileBukti.path,
-            filename: fileName,
-          ),
+          'bukti': multipartFile,
         });
         final response = await _dioClient.dio.post<Map<String, dynamic>>(
           '/pembayaran/$idPembayaran/upload-bukti',
@@ -137,7 +154,7 @@ class PembayaranRepository {
         nominalPembayaran: 1200000,
         biayaTamuPembayaran: 50000,
         dendaPembayaran: 40000,
-        buktiPembayaran: fileName,
+        buktiPembayaran: resolvedName,
         statusPembayaran: 'menunggu_verifikasi',
         kodeKamar: 'A-04',
         namaPenghuni: 'Bagus Wihandono',
@@ -150,7 +167,7 @@ class PembayaranRepository {
     }
 
     final updated = _items[index].copyWith(
-      buktiPembayaran: fileName,
+      buktiPembayaran: resolvedName,
       metodePembayaran: metodePembayaran,
       statusPembayaran: 'menunggu_verifikasi',
       alasanPenolakan: null,

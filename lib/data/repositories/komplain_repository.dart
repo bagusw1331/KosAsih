@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
@@ -78,6 +79,8 @@ class KomplainRepository {
     required String judulKomplain,
     required String deskripsiKomplain,
     File? fotoKerusakan,
+    Uint8List? fotoBytes,
+    String? fotoName,
   }) async {
     if (judulKomplain.trim().isEmpty || deskripsiKomplain.trim().isEmpty) {
       throw const RepositoryException(
@@ -86,7 +89,14 @@ class KomplainRepository {
     }
 
     String? namaFoto;
-    if (fotoKerusakan != null) {
+    if (fotoBytes != null && fotoName != null && fotoName.trim().isNotEmpty) {
+      namaFoto = fotoName.trim();
+      FileUploadValidator.validateBytes(
+        fileName: namaFoto,
+        sizeBytes: fotoBytes.length,
+        allowedExtensions: const ['jpg', 'jpeg', 'png'],
+      );
+    } else if (fotoKerusakan != null) {
       FileUploadValidator.validate(
         fotoKerusakan,
         allowedExtensions: const ['jpg', 'jpeg', 'png'],
@@ -104,7 +114,9 @@ class KomplainRepository {
           'judul_komplain': judulKomplain.trim(),
           'deskripsi_komplain': deskripsiKomplain.trim(),
         };
-        if (fotoKerusakan != null && namaFoto != null) {
+        if (fotoBytes != null && namaFoto != null) {
+          map['foto'] = MultipartFile.fromBytes(fotoBytes, filename: namaFoto);
+        } else if (fotoKerusakan != null && namaFoto != null) {
           map['foto'] = await MultipartFile.fromFile(
             fotoKerusakan.path,
             filename: namaFoto,

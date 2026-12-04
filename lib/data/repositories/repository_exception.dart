@@ -24,6 +24,19 @@ class FileUploadValidator {
     }
 
     final fileName = file.path.split(Platform.pathSeparator).last;
+    final sizeInBytes = file.lengthSync();
+    validateBytes(
+      fileName: fileName,
+      sizeBytes: sizeInBytes,
+      allowedExtensions: allowedExtensions,
+    );
+  }
+
+  static void validateBytes({
+    required String fileName,
+    required int sizeBytes,
+    List<String> allowedExtensions = const ['jpg', 'jpeg', 'png', 'pdf'],
+  }) {
     final dotIndex = fileName.lastIndexOf('.');
     final ext = dotIndex != -1
         ? fileName.substring(dotIndex + 1).toLowerCase()
@@ -38,8 +51,11 @@ class FileUploadValidator {
       );
     }
 
-    final sizeInBytes = file.lengthSync();
-    if (sizeInBytes > maxFileSizeBytes) {
+    if (sizeBytes <= 0) {
+      throw const RepositoryException('File kosong atau tidak dapat dibaca.');
+    }
+
+    if (sizeBytes > maxFileSizeBytes) {
       throw const RepositoryException(
         'Ukuran file melebihi batas maksimal 5 MB.',
       );

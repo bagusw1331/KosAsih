@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -164,7 +165,10 @@ class _KomplainFasilitasPageState extends State<KomplainFasilitasPage> {
         errorBuilder: (_, _, _) => _fotoFallback(height),
       );
     }
-    if (path != null && path.isNotEmpty && File(path).existsSync()) {
+    if (!kIsWeb &&
+        path != null &&
+        path.isNotEmpty &&
+        File(path).existsSync()) {
       return Image.file(
         File(path),
         height: height,
