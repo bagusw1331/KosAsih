@@ -32,6 +32,58 @@ function jsonBody(): array
     return is_array($decoded) ? $decoded : $_POST;
 }
 
+/** Format angka menjadi teks Rupiah. */
+function formatRupiahText(int $amount): string
+{
+    return 'Rp ' . number_format($amount, 0, ',', '.');
+}
+
+/** Tulis e-kuitansi PDF minimal (Helvetica, satu halaman) ke $filePath. */
+function writeKuitansiPdf(string $filePath, array $lines): void
+{
+    $content = "BT\n/F2 14 Tf\n50 780 Td\n18 TL\n";
+    foreach ($lines as $i => $line) {
+        $esc = str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], (string) $line);
+        if ($i === 0) {
+            $content .= "({$esc}) Tj\nT*\n";
+            continue;
+        }
+        if ($i === 1) {
+            $content .= "/F1 11 Tf\n";
+        }
+        $content .= "({$esc}) Tj\nT*\n";
+    }
+    $content .= "ET\n";
+
+    $objects = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>',
+        "<< /Length " . strlen($content) . " >>\nstream\n" . $content . "endstream",
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+    ];
+
+    $pdf = "%PDF-1.4\n";
+    $offsets = [];
+    foreach ($objects as $i => $obj) {
+        $offsets[$i + 1] = strlen($pdf);
+        $pdf .= ($i + 1) . " 0 obj\n" . $obj . "\nendobj\n";
+    }
+    $xrefPos = strlen($pdf);
+    $pdf .= "xref\n0 " . (count($objects) + 1) . "\n0000000000 65535 f \n";
+    foreach ($offsets as $off) {
+        $pdf .= sprintf("%010d 00000 n \n", $off);
+    }
+    $pdf .= "trailer\n<< /Size " . (count($objects) + 1) . " /Root 1 0 R >>\nstartxref\n{$xrefPos}\n%%EOF\n";
+
+    $dir = dirname($filePath);
+    if (!is_dir($dir)) {
+        mkdir($dir, 0775, true);
+    }
+    file_put_contents($filePath, $pdf);
+}
+
 function saveUpload(string $field, string $subDir, array $allowedExt): ?string
 {
     if (!isset($_FILES[$field]) || !is_array($_FILES[$field])) {
@@ -405,8 +457,10 @@ try {
         requireRole($claims, 'pemilik');
         $id = (int) $m[1];
         $stmt = $pdo->prepare(
-            'SELECT p.*, k.nomor_kamar FROM kostasih_tr_pembayaran p
+            'SELECT p.*, k.nomor_kamar, k.tipe_kamar, u.nama_user
+             FROM kostasih_tr_pembayaran p
              JOIN kostasih_md_kamar k ON k.id_kamar = p.id_kamar
+             JOIN kostasih_md_user u ON u.id_user = p.id_user
              WHERE p.id_pembayaran = :id'
         );
         $stmt->execute(['id' => $id]);
@@ -415,16 +469,54 @@ try {
             respond(404, ['message' => 'Data pembayaran tidak ditemukan.']);
         }
 
-        $kuitansi = 'e_kuitansi_' . strtolower((string) $current['nomor_kamar']) . '_' . $id . '.pdf';
+        $kamarSlug = preg_replace('/[^a-z0-9]+/', '-', strtolower((string) $current['nomor_kamar']));
+        $kuitansi = 'e_kuitansi_' . $kamarSlug . '_' . $id . '.pdf';
+        $kuitansiPath = dirname(__DIR__) . '/storage/uploads/kuitansi/' . $kuitansi;
+
+        $total = (int) $current['nominal_pembayaran']
+            + (int) $current['biaya_tamu_pembayaran']
+            + (int) $current['denda_pembayaran'];
+
+        writeKuitansiPdf($kuitansiPath, [
+            'E-KUITANSI PEMBAYARAN SEWA KOS',
+            'KosAsih Residence - Bukti pembayaran resmi',
+            '',
+            'No. Kuitansi   : ' . $kuitansi,
+            'Kode Invoice   : ' . $current['kode_invoice'],
+            'Tanggal Lunas  : ' . date('d-m-Y H:i') . ' WIB',
+            'Kamar          : ' . $current['nomor_kamar'] . ' (' . $current['tipe_kamar'] . ')',
+            'Penghuni       : ' . $current['nama_user'],
+            'Periode        : ' . $current['periode_pembayaran'],
+            '',
+            'Rincian:',
+            '  Sewa kamar        : ' . formatRupiahText((int) $current['nominal_pembayaran']),
+            '  Biaya tamu        : ' . formatRupiahText((int) $current['biaya_tamu_pembayaran']),
+            '  Denda             : ' . formatRupiahText((int) $current['denda_pembayaran']),
+            '  Total dibayar     : ' . formatRupiahText($total),
+            '',
+            'Status         : LUNAS',
+            'Diverifikasi   : ' . date('d-m-Y H:i') . ' WIB',
+            '',
+            'Kuitansi ini diterbitkan otomatis oleh sistem KosAsih.',
+        ]);
+
+        if (!is_file($kuitansiPath)) {
+            respond(500, ['message' => 'Gagal membuat berkas e-kuitansi PDF.']);
+        }
+
         $pdo->prepare(
             'UPDATE kostasih_tr_pembayaran
              SET status_pembayaran = "lunas",
                  kuitansi_pembayaran = :kuitansi,
                  tgl_lunas_pembayaran = NOW(),
                  alasan_penolakan = NULL,
-                 diverifikasi_oleh = 1
+                 diverifikasi_oleh = :verifikator
              WHERE id_pembayaran = :id'
-        )->execute(['kuitansi' => $kuitansi, 'id' => $id]);
+        )->execute([
+            'kuitansi'    => $kuitansi,
+            'verifikator' => (int) $claims['sub'],
+            'id'          => $id,
+        ]);
 
         $pdo->prepare(
             'INSERT INTO kostasih_tr_notifikasi (id_user_tujuan, judul, pesan, tipe, target_id)
@@ -1244,9 +1336,16 @@ try {
         $fileName = $m[2];
         $table = $subDir === 'bukti'
             ? 'kostasih_tr_pembayaran'
-            : ($subDir === 'komplain' ? 'kostasih_tr_komplain' : null);
-        $column = $subDir === 'bukti' ? 'bukti_pembayaran' : 'foto_komplain';
-        if ($table === null) {
+            : ($subDir === 'komplain'
+                ? 'kostasih_tr_komplain'
+                : ($subDir === 'kuitansi' ? 'kostasih_tr_pembayaran' : null));
+        $column = match ($subDir) {
+            'bukti'    => 'bukti_pembayaran',
+            'komplain' => 'foto_komplain',
+            'kuitansi' => 'kuitansi_pembayaran',
+            default    => null,
+        };
+        if ($table === null || $column === null) {
             respond(404, ['message' => 'Berkas tidak ditemukan.']);
         }
 
