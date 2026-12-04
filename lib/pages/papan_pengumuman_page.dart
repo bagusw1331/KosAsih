@@ -10,6 +10,7 @@ import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_event.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
 import '../widgets/kosasih_bottom_nav.dart';
+import '../widgets/kosasih_header.dart';
 
 class PapanPengumumanPage extends StatefulWidget {
   const PapanPengumumanPage({super.key});
@@ -259,6 +260,12 @@ class _PapanPengumumanPageState extends State<PapanPengumumanPage> {
         }
       },
       builder: (context, state) {
+        final routeArg = ModalRoute.of(context)?.settings.arguments;
+        final authState = context.watch<AuthBloc>().state;
+        final isPenghuni =
+            routeArg == 'penghuni' ||
+            (authState is AuthSuccess && !authState.user.isPemilik);
+
         final isLoading =
             state is TicketFcmInitial || state is TicketFcmLoading;
         final semua = state is TicketFcmLoaded
@@ -275,107 +282,20 @@ class _PapanPengumumanPageState extends State<PapanPengumumanPage> {
 
         return Scaffold(
           backgroundColor: const Color(0xFFF8FAFC),
-          appBar: AppBar(
-            backgroundColor: Colors.white,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            automaticallyImplyLeading: false,
-            titleSpacing: 16,
-            title: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.apartment,
-                    color: Color(0xFF1D4ED8),
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Text(
-                  'KosAsih',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E293B),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'Mode Pemilik',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF15803D),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              Stack(
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.notifications_none,
-                      color: Color(0xFF1E293B),
-                    ),
-                    onPressed: () {
-                      final jumlahPin =
-                          semua.where((e) => e.pinPengumuman).length;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '${semua.length} pengumuman aktif ($jumlahPin disematkan).',
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  if (semua.isNotEmpty)
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEF4444),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          '${semua.length}',
-                          style: const TextStyle(
-                            fontSize: 9,
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          ),
+          appBar: KosAsihHeader(
+            isPenghuni: isPenghuni,
+            badgeCount: semua.length,
+            onNotificationTap: isPenghuni
+                ? null
+                : () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          '${semua.length} pengumuman aktif ($jumlahPin disematkan).',
                         ),
                       ),
-                    ),
-                ],
-              ),
-              const Padding(
-                padding: EdgeInsets.only(right: 16, left: 4),
-                child: CircleAvatar(
-                  radius: 16,
-                  backgroundColor: Color(0xFF1D4ED8),
-                  child: Icon(Icons.person, size: 18, color: Colors.white),
-                ),
-              ),
-            ],
+                    );
+                  },
           ),
           body: SafeArea(
             child: isLoading && semua.isEmpty
@@ -507,9 +427,10 @@ class _PapanPengumumanPageState extends State<PapanPengumumanPage> {
                           ),
                           const SizedBox(height: 16),
 
-                          // Card Buat Siaran Baru
-                          Container(
-                            padding: const EdgeInsets.all(14),
+                          // Card Buat Siaran Baru (khusus pemilik)
+                          if (!isPenghuni) ...[
+                            Container(
+                              padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(18),
@@ -585,6 +506,7 @@ class _PapanPengumumanPageState extends State<PapanPengumumanPage> {
                             ),
                           ),
                           const SizedBox(height: 16),
+                          ],
 
                           // Filter Chips
                           SingleChildScrollView(
@@ -675,7 +597,10 @@ class _PapanPengumumanPageState extends State<PapanPengumumanPage> {
                             ...daftarTampil.map(
                               (item) => Padding(
                                 padding: const EdgeInsets.only(bottom: 12),
-                                child: _buildPengumumanCard(item),
+                                child: _buildPengumumanCard(
+                                  item,
+                                  readOnly: isPenghuni,
+                                ),
                               ),
                             ),
                         ],
@@ -683,28 +608,25 @@ class _PapanPengumumanPageState extends State<PapanPengumumanPage> {
                     ),
                   ),
           ),
-          bottomNavigationBar: () {
-            final authState = context.watch<AuthBloc>().state;
-            final isPenghuni =
-                authState is AuthSuccess && !authState.user.isPemilik;
-            if (isPenghuni) {
-              return const PenghuniBottomNav(
-                currentIndex: 0,
-                allowReselectCurrent: true,
-              );
-            }
-            return PemilikBottomNav(
-              currentIndex: 3,
-              verifikasiBadge: verifikasiMenunggu,
-              komplainBadge: komplainAktif,
-            );
-          }(),
+          bottomNavigationBar: isPenghuni
+              ? const PenghuniBottomNav(
+                  currentIndex: 0,
+                  allowReselectCurrent: true,
+                )
+              : PemilikBottomNav(
+                  currentIndex: 3,
+                  verifikasiBadge: verifikasiMenunggu,
+                  komplainBadge: komplainAktif,
+                ),
         );
       },
     );
   }
 
-  Widget _buildPengumumanCard(PengumumanModel item) {
+  Widget _buildPengumumanCard(
+    PengumumanModel item, {
+    bool readOnly = false,
+  }) {
     final lowerKat = item.kategoriPengumuman.toLowerCase();
     final IconData iconData = lowerKat.contains('air')
         ? Icons.water_drop_outlined
@@ -834,27 +756,29 @@ class _PapanPengumumanPageState extends State<PapanPengumumanPage> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              _buildActionButton(
-                'Hapus',
-                Icons.delete_outline,
-                const Color(0xFFFEE2E2),
-                const Color(0xFFDC2626),
-                onTap: () => _konfirmasiHapus(item),
-              ),
-              const SizedBox(width: 8),
-              _buildActionButton(
-                'Edit Info',
-                Icons.edit_outlined,
-                const Color(0xFFDBEAFE),
-                const Color(0xFF1D4ED8),
-                onTap: () => _bukaFormPengumuman(existing: item),
-              ),
-            ],
-          ),
+          if (!readOnly) ...[
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                _buildActionButton(
+                  'Hapus',
+                  Icons.delete_outline,
+                  const Color(0xFFFEE2E2),
+                  const Color(0xFFDC2626),
+                  onTap: () => _konfirmasiHapus(item),
+                ),
+                const SizedBox(width: 8),
+                _buildActionButton(
+                  'Edit Info',
+                  Icons.edit_outlined,
+                  const Color(0xFFDBEAFE),
+                  const Color(0xFF1D4ED8),
+                  onTap: () => _bukaFormPengumuman(existing: item),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

@@ -9,6 +9,7 @@ import '../logic/billing_bloc/billing_bloc.dart';
 import '../logic/billing_bloc/billing_event.dart';
 import '../logic/billing_bloc/billing_state.dart';
 import '../widgets/kosasih_bottom_nav.dart';
+import '../widgets/kosasih_header.dart';
 import 'pembayaran_qris_page.dart';
 import 'pembayaran_transfer_page.dart';
 
@@ -78,87 +79,7 @@ class _RincianTagihanPageState extends State<RincianTagihanPage> {
 
         return Scaffold(
           backgroundColor: const Color(0xFFF8FAFC),
-          appBar: AppBar(
-            backgroundColor: Colors.white,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            titleSpacing: 12,
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back, color: Color(0xFF1E293B)),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-            title: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    Icons.apartment,
-                    color: Color(0xFF1D4ED8),
-                    size: 18,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'KosAsih',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E293B),
-                      ),
-                    ),
-                    Text(
-                      'Tagihan',
-                      style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDBEAFE),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'Penghuni',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1D4ED8),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(
-                  Icons.notifications_none,
-                  color: Color(0xFF1E293B),
-                ),
-                onPressed: () =>
-                    Navigator.of(context).pushNamed('/papan-pengumuman'),
-              ),
-              const Padding(
-                padding: EdgeInsets.only(right: 16, left: 4),
-                child: CircleAvatar(
-                  radius: 15,
-                  backgroundColor: Color(0xFF1D4ED8),
-                  child: Icon(Icons.person, size: 16, color: Colors.white),
-                ),
-              ),
-            ],
-          ),
+          appBar: const KosAsihHeader(isPenghuni: true),
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),

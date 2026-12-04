@@ -10,6 +10,7 @@ import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_event.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
 import '../widgets/kosasih_bottom_nav.dart';
+import '../widgets/kosasih_header.dart';
 import 'riwayat_tiket_page.dart';
 
 class LaporanAduanPage extends StatefulWidget {
@@ -173,84 +174,7 @@ class _LaporanAduanPageState extends State<LaporanAduanPage> {
 
         return Scaffold(
           backgroundColor: const Color(0xFFF8FAFC),
-          appBar: AppBar(
-            backgroundColor: Colors.white,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            titleSpacing: 16,
-            title: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.apartment,
-                    color: Color(0xFF1D4ED8),
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'KosAsih',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1E293B),
-                      ),
-                    ),
-                    Text(
-                      'Aduan',
-                      style: TextStyle(fontSize: 10, color: Color(0xFF64748B)),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDBEAFE),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'Penghuni',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF1D4ED8),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              IconButton(
-                icon: const Icon(
-                  Icons.notifications_none,
-                  color: Color(0xFF1E293B),
-                ),
-                onPressed: () {
-                  Navigator.of(context).pushNamed(RiwayatTiketPage.routeName);
-                },
-              ),
-              const Padding(
-                padding: EdgeInsets.only(right: 16, left: 4),
-                child: CircleAvatar(
-                  radius: 16,
-                  backgroundColor: Color(0xFF1D4ED8),
-                  child: Icon(Icons.person, size: 18, color: Colors.white),
-                ),
-              ),
-            ],
-          ),
+          appBar: const KosAsihHeader(isPenghuni: true),
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),

@@ -8,6 +8,7 @@ import '../logic/payment_verify_bloc/payment_verify_state.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
 import '../widgets/kosasih_bottom_nav.dart';
+import '../widgets/kosasih_header.dart';
 import 'papan_pengumuman_page.dart';
 
 /// Halaman Verifikasi Bukti Pembayaran (mode Pemilik).
@@ -299,107 +300,13 @@ class _VerifikasiPembayaranPageState extends State<VerifikasiPembayaranPage> {
 
         return Scaffold(
           backgroundColor: const Color(0xFFF5F7FB),
-          appBar: AppBar(
-            backgroundColor: Colors.white,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            automaticallyImplyLeading: false,
-            titleSpacing: 16,
-            title: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEEF4FF),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.apartment,
-                    color: Color(0xFF1545C7),
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                const Text(
-                  'KosAsih',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF111827),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDCFCE7),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.circle, size: 7, color: Color(0xFF15803D)),
-                      SizedBox(width: 4),
-                      Text(
-                        'Mode Pemilik',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF15803D),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              Stack(
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.notifications_none,
-                      color: Color(0xFF111827),
-                    ),
-                    onPressed: () {
-                      Navigator.of(context)
-                          .pushReplacementNamed(PapanPengumumanPage.routeName);
-                    },
-                  ),
-                  if (jumlahMenunggu > 0)
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEF4444),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          badgeMenunggu,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const Padding(
-                padding: EdgeInsets.only(right: 16),
-                child: CircleAvatar(
-                  radius: 17,
-                  backgroundColor: Color(0xFF1545C7),
-                  child: Icon(Icons.person, color: Colors.white, size: 18),
-                ),
-              ),
-            ],
+          appBar: KosAsihHeader(
+            isPenghuni: false,
+            badgeCount: jumlahMenunggu,
+            onNotificationTap: () {
+              Navigator.of(context)
+                  .pushReplacementNamed(PapanPengumumanPage.routeName);
+            },
           ),
           body: isLoading && semua.isEmpty
               ? const Center(child: CircularProgressIndicator())

@@ -24,6 +24,7 @@ import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_event.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
 import '../widgets/kosasih_bottom_nav.dart';
+import '../widgets/kosasih_header.dart';
 import 'aturan_denda_page.dart';
 import 'data_penghuni_page.dart';
 import 'kelola_kamar_page.dart';
@@ -184,131 +185,24 @@ class _MenuKelolaPageState extends State<MenuKelolaPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
+      appBar: KosAsihHeader(
+        isPenghuni: false,
+        badgeCount: notifCount,
+        onNotificationTap: () => _showInfoDialog(
+          title: 'Ringkasan Notifikasi',
+          lines: [
+            '$pendingVerifikasi bukti pembayaran menunggu verifikasi.',
+            '$komplainAktif komplain fasilitas masih aktif.',
+            '${guests.length} laporan tamu & izin mudik tercatat.',
+          ],
+        ),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header Top Bar
-              Row(
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1545C7),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.home_work,
-                          size: 18,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Text(
-                        'KosAsih',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1545C7),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFDCFCE7),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Text(
-                          'Mode Pemilik',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF15803D),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  Stack(
-                    children: [
-                      SizedBox(
-                        width: 36,
-                        height: 36,
-                        child: ElevatedButton(
-                          onPressed: () => _showInfoDialog(
-                            title: 'Ringkasan Notifikasi',
-                            lines: [
-                              '$pendingVerifikasi bukti pembayaran menunggu verifikasi.',
-                              '$komplainAktif komplain fasilitas masih aktif.',
-                              '${guests.length} laporan tamu & izin mudik tercatat.',
-                            ],
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF111827),
-                            surfaceTintColor: Colors.transparent,
-                            elevation: 0,
-                            padding: EdgeInsets.zero,
-                            shape: const CircleBorder(),
-                            side: const BorderSide(color: Color(0xFFE5E7EB)),
-                          ),
-                          child: const Icon(
-                            Icons.notifications_none,
-                            size: 20,
-                            color: Color(0xFF111827),
-                          ),
-                        ),
-                      ),
-                      if (notifCount > 0)
-                        Positioned(
-                          right: 2,
-                          top: 2,
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Color(0xFFDC2626),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Text(
-                              '$notifCount',
-                              style: const TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF1545C7),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.person,
-                      size: 20,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
               // Judul & Subjudul Halaman
               const Text(
                 'Menu Kelola & Pengaturan Kos',

@@ -9,7 +9,9 @@ import '../logic/billing_bloc/billing_bloc.dart';
 import '../logic/billing_bloc/billing_event.dart';
 import '../logic/billing_bloc/billing_state.dart';
 import '../widgets/kosasih_bottom_nav.dart';
+import '../widgets/kosasih_header.dart';
 import 'lapor_tamu_page.dart';
+import 'papan_pengumuman_page.dart';
 
 /// Halaman Panduan & Tata Tertib Kos (dapat diakses penghuni dan pemilik).
 class PanduanKosPage extends StatefulWidget {
@@ -114,31 +116,39 @@ class _PanduanKosPageState extends State<PanduanKosPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0.5,
-        title: const Text(
-          'Aturan & Panduan Kos',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF111827),
-          ),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Muat ulang',
-            icon: const Icon(Icons.refresh, color: Color(0xFF1545C7)),
-            onPressed: () =>
-                context.read<BillingBloc>().add(const BillingRequested()),
-          ),
-        ],
+      appBar: KosAsihHeader(
+        isPenghuni: !isPemilik,
+        onNotificationTap: isPemilik
+            ? () => Navigator.of(context).pushNamed(
+                PapanPengumumanPage.routeName,
+              )
+            : null,
       ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Aturan & Panduan Kos',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Muat ulang',
+                  icon: const Icon(Icons.refresh, color: Color(0xFF1545C7)),
+                  onPressed: () => context.read<BillingBloc>().add(
+                    const BillingRequested(),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
             // Kartu Informasi Kos & Pembayaran Resmi
             Container(
               padding: const EdgeInsets.all(18),

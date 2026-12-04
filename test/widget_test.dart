@@ -267,6 +267,11 @@ void main() {
     await _pumpWithBlocs(tester, const PanduanKosPage());
     expect(find.text('Aturan & Panduan Kos'), findsOneWidget);
     expect(find.text('Jam Malam & Keamanan Gerbang'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Akses WiFi KosAsih Lantai 1 & 2'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Akses WiFi KosAsih Lantai 1 & 2'), findsOneWidget);
 
     await _pumpWithBlocs(tester, const LaporTamuPage());
@@ -356,5 +361,32 @@ void main() {
     );
     expect(updated.buktiPembayaran, 'bukti_qris_web.png');
     expect(updated.statusPembayaran, 'menunggu_verifikasi');
+  });
+
+  testWidgets('lonceng notifikasi di beranda penghuni tetap menjaga Mode Penghuni', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const KosAsihApp());
+    final NavigatorState navigator = tester.state<NavigatorState>(
+      find.byType(Navigator),
+    );
+
+    navigator.pushReplacementNamed(BerandaKosAsihPage.routeName);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.notifications_none));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Informasi & Pengumuman Terbaru'), findsOneWidget);
+    await tester.tap(find.text('Lihat Semua Pengumuman'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mode Penghuni'), findsOneWidget);
+    expect(find.text('Mode Pemilik'), findsNothing);
+    expect(find.text('Buat Baru'), findsNothing);
   });
 }

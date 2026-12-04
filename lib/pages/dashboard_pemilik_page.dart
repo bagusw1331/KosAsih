@@ -20,6 +20,7 @@ import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_event.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
 import '../widgets/kosasih_bottom_nav.dart';
+import '../widgets/kosasih_header.dart';
 import 'aturan_denda_page.dart';
 import 'komplain_fasilitas_page.dart';
 import 'papan_pengumuman_page.dart';
@@ -313,6 +314,12 @@ class _DashboardPemilikPageState extends State<DashboardPemilikPage> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FB),
+      appBar: KosAsihHeader(
+        isPenghuni: false,
+        badgeCount: bellTotal,
+        onNotificationTap: () =>
+            _showOperationalLog(context, payments, complaints),
+      ),
       body: SafeArea(
         child: Column(
           children: [
@@ -321,127 +328,10 @@ class _DashboardPemilikPageState extends State<DashboardPemilikPage> {
                 onRefresh: _refreshAll,
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                    // Header
-                    Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEEF4FF),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.apartment,
-                            color: Color(0xFF1545C7),
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        const Text(
-                          'KosAsih',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF111827),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDCFCE7),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: const Text(
-                            'Mode Pemilik',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF15803D),
-                            ),
-                          ),
-                        ),
-                        const Expanded(child: SizedBox()),
-
-                        // Lonceng + badge
-                        InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: () => _showOperationalLog(
-                            context,
-                            payments,
-                            complaints,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                margin: const EdgeInsets.only(top: 6),
-                                child: const Icon(
-                                  Icons.notifications_none,
-                                  size: 26,
-                                  color: Color(0xFF111827),
-                                ),
-                              ),
-                              if (bellTotal > 0)
-                                Container(
-                                  width: 16,
-                                  height: 16,
-                                  alignment: Alignment.center,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFEF4444),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Text(
-                                    '$bellTotal',
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-
-                        // Avatar
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEEF4FF),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Center(
-                            child: Container(
-                              width: 28,
-                              height: 28,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF1545C7),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.person,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-
                     // Sapaan
                     Row(
                       children: [
