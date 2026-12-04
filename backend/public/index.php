@@ -668,12 +668,48 @@ try {
             respond(422, ['message' => 'Judul dan isi pengumuman wajib diisi.']);
         }
 
-        $ins = $pdo->prepare(
-            'INSERT INTO kostasih_tr_pengumuman (id_penulis, judul_pengumuman, isi_pengumuman, kategori_pengumuman, pin_pengumuman)
-             VALUES (1, :judul, :isi, :kat, :pin)'
-        );
-        $ins->execute(['judul' => $judul, 'isi' => $isi, 'kat' => $kategori, 'pin' => $pin]);
-        $newId = (int) $pdo->lastInsertId();
+        $pdo->beginTransaction();
+        try {
+            $ins = $pdo->prepare(
+                'INSERT INTO kostasih_tr_pengumuman (id_penulis, judul_pengumuman, isi_pengumuman, kategori_pengumuman, pin_pengumuman)
+                 VALUES (:penulis, :judul, :isi, :kat, :pin)'
+            );
+            $ins->execute([
+                'penulis' => (int) $claims['sub'],
+                'judul'   => $judul,
+                'isi'     => $isi,
+                'kat'     => $kategori,
+                'pin'     => $pin,
+            ]);
+            $newId = (int) $pdo->lastInsertId();
+
+            // Siaran massal: catat notifikasi untuk seluruh penghuni aktif.
+            $penghuni = $pdo->query(
+                'SELECT id_user FROM kostasih_md_user
+                 WHERE role = "penghuni" AND status_akun = "aktif"'
+            )->fetchAll();
+
+            $notif = $pdo->prepare(
+                'INSERT INTO kostasih_tr_notifikasi (id_user_tujuan, judul, pesan, tipe, target_id)
+                 VALUES (:uid, :judul, :pesan, "pengumuman", :tid)'
+            );
+            $ringkas = mb_strimwidth($isi, 0, 140, '…');
+            foreach ($penghuni as $p) {
+                $notif->execute([
+                    'uid'    => (int) $p['id_user'],
+                    'judul'  => 'Pengumuman Baru: ' . $judul,
+                    'pesan'  => $ringkas,
+                    'tid'    => $newId,
+                ]);
+            }
+
+            $pdo->commit();
+        } catch (Throwable $txErr) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $txErr;
+        }
 
         $stmt = $pdo->prepare(
             'SELECT p.*, u.nama_user AS penulis_pengumuman
@@ -682,7 +718,10 @@ try {
              WHERE p.id_pengumuman = :id'
         );
         $stmt->execute(['id' => $newId]);
-        respond(201, ['data' => $stmt->fetch()]);
+        respond(201, [
+            'data'                 => $stmt->fetch(),
+            'notifikasi_terkirim'  => count($penghuni),
+        ]);
     }
 
     if ($method === 'PUT' && preg_match('#^/api/pengumuman/(\d+)$#', $path, $m)) {
