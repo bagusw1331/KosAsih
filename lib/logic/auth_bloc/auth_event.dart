@@ -50,3 +50,17 @@ class AuthResetPasswordRequested extends AuthEvent {
   final String noWa;
   final String newPassword;
 }
+
+class AuthProfileUpdateRequested extends AuthEvent {
+  const AuthProfileUpdateRequested({
+    required this.namaUser,
+    required this.noWa,
+    this.kontakDarurat,
+    this.pekerjaan,
+  });
+
+  final String namaUser;
+  final String noWa;
+  final String? kontakDarurat;
+  final String? pekerjaan;
+}

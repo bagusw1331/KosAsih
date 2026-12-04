@@ -3,8 +3,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/models/komplain_model.dart';
 import '../data/models/pengumuman_model.dart';
+import '../logic/auth_bloc/auth_bloc.dart';
+import '../logic/auth_bloc/auth_state.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
+import '../pages/profil_penghuni_page.dart';
 
 /// Header atas seragam untuk seluruh halaman Mode Pemilik dan Mode Penghuni.
 ///
@@ -350,12 +353,66 @@ class KosAsihHeader extends StatelessWidget implements PreferredSizeWidget {
               ),
           ],
         ),
-        const Padding(
-          padding: EdgeInsets.only(right: 16, left: 4),
-          child: CircleAvatar(
-            radius: 16,
-            backgroundColor: Color(0xFF1545C7),
-            child: Icon(Icons.person, size: 18, color: Colors.white),
+        Padding(
+          padding: const EdgeInsets.only(right: 16, left: 4),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () {
+              if (isPenghuni) {
+                if (ModalRoute.of(context)?.settings.name !=
+                    ProfilPenghuniPage.routeName) {
+                  Navigator.of(context).pushReplacement(
+                    PageRouteBuilder<void>(
+                      settings: const RouteSettings(
+                        name: ProfilPenghuniPage.routeName,
+                      ),
+                      pageBuilder: (_, __, ___) => const ProfilPenghuniPage(),
+                      transitionDuration: Duration.zero,
+                      reverseTransitionDuration: Duration.zero,
+                    ),
+                  );
+                }
+              } else if (ModalRoute.of(context)?.settings.name !=
+                  '/menu-kelola') {
+                Navigator.of(context).pushNamed('/menu-kelola');
+              }
+            },
+            child: Builder(
+              builder: (context) {
+                String? initials;
+                try {
+                  final authState = context.watch<AuthBloc>().state;
+                  if (authState is AuthSuccess &&
+                      authState.user.namaUser.trim().isNotEmpty) {
+                    final parts = authState.user.namaUser
+                        .trim()
+                        .split(RegExp(r'\s+'))
+                        .where((e) => e.isNotEmpty)
+                        .toList();
+                    initials = parts.length == 1
+                        ? parts.first[0].toUpperCase()
+                        : '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+                  }
+                } catch (_) {
+                  // Aman jika widget dirender tanpa AuthBloc di test terisolasi.
+                }
+
+                return CircleAvatar(
+                  radius: 16,
+                  backgroundColor: const Color(0xFF1545C7),
+                  child: initials != null
+                      ? Text(
+                          initials,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.person, size: 18, color: Colors.white),
+                );
+              },
+            ),
           ),
         ),
       ],

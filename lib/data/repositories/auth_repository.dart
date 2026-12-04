@@ -47,6 +47,12 @@ class AuthRepository {
   UserModel? _currentUser;
   UserModel? get currentUser => _currentUser;
 
+  Map<String, dynamic> _asMap(dynamic data) {
+    if (data is Map<String, dynamic>) return data;
+    if (data is Map) return Map<String, dynamic>.from(data);
+    return <String, dynamic>{};
+  }
+
   Future<UserModel> login({
     required String email,
     required String password,
@@ -60,18 +66,18 @@ class AuthRepository {
 
     if (_dioClient.isRemoteEnabled) {
       try {
-        final response = await _dioClient.dio.post<Map<String, dynamic>>(
+        final response = await _dioClient.dio.post(
           '/auth/login',
-          data: <String, dynamic>{
+          data: {
             'email': normalizedEmail,
             'password': password,
             'fcm_token': fcmToken,
           },
         );
-        final body = response.data ?? <String, dynamic>{};
+        final body = _asMap(response.data);
         final token = body['token']?.toString();
         _dioClient.setToken(token);
-        final userMap = body['user'] as Map<String, dynamic>? ?? <String, dynamic>{};
+        final userMap = _asMap(body['user']);
         _currentUser = UserModel.fromJson(userMap);
         await _sessionStorage.saveSession(token: token, user: _currentUser!);
         return _currentUser!;
@@ -110,7 +116,8 @@ class AuthRepository {
       return _currentUser!;
     }
 
-    final isPemilik = normalizedEmail.contains('admin') ||
+    final isPemilik =
+        normalizedEmail.contains('admin') ||
         normalizedEmail.contains('asih') ||
         normalizedEmail.contains('pemilik');
     _currentUser = UserModel(
@@ -143,13 +150,18 @@ class AuthRepository {
       _dioClient.setToken(savedToken);
     }
 
-    if (_dioClient.isRemoteEnabled && savedToken != null && savedToken.isNotEmpty) {
+    if (_dioClient.isRemoteEnabled &&
+        savedToken != null &&
+        savedToken.isNotEmpty) {
       try {
-        final response = await _dioClient.dio.get<Map<String, dynamic>>('/auth/me');
-        final userMap =
-            response.data?['user'] as Map<String, dynamic>? ?? <String, dynamic>{};
+        final response = await _dioClient.dio.get('/auth/me');
+        final body = _asMap(response.data);
+        final userMap = _asMap(body['user']);
         _currentUser = UserModel.fromJson(userMap);
-        await _sessionStorage.saveSession(token: savedToken, user: _currentUser!);
+        await _sessionStorage.saveSession(
+          token: savedToken,
+          user: _currentUser!,
+        );
         await _fcmService.syncTokenToBackend(
           _dioClient,
           idUser: _currentUser!.idUser,
@@ -187,15 +199,16 @@ class AuthRepository {
 
     if (_dioClient.isRemoteEnabled) {
       try {
-        final response = await _dioClient.dio.post<Map<String, dynamic>>(
+        final response = await _dioClient.dio.post(
           '/auth/reset-password',
-          data: <String, dynamic>{
+          data: {
             'email': normalizedEmail,
             'no_wa': noWa.trim(),
             'password_baru': newPassword,
           },
         );
-        return (response.data?['message'] ??
+        final body = _asMap(response.data);
+        return (body['message'] ??
                 'Kata sandi berhasil diperbarui. Silakan login kembali.')
             .toString();
       } on DioException catch (e) {
@@ -214,7 +227,8 @@ class AuthRepository {
       );
     }
     final storedDigits = found.noWa.replaceAll(RegExp(r'\D+'), '');
-    final matchesPhone = storedDigits.isNotEmpty &&
+    final matchesPhone =
+        storedDigits.isNotEmpty &&
         (storedDigits == digitsWa ||
             storedDigits.endsWith(digitsWa) ||
             digitsWa.endsWith(storedDigits));
@@ -247,9 +261,9 @@ class AuthRepository {
 
     if (_dioClient.isRemoteEnabled) {
       try {
-        final response = await _dioClient.dio.post<Map<String, dynamic>>(
+        final response = await _dioClient.dio.post(
           '/auth/register',
-          data: <String, dynamic>{
+          data: {
             'nama_user': nama.trim(),
             'email': normalizedEmail,
             'no_wa': noWa.trim(),
@@ -258,8 +272,8 @@ class AuthRepository {
             'kode_kamar': kodeKamar,
           },
         );
-        final body = response.data ?? <String, dynamic>{};
-        final userMap = body['user'] as Map<String, dynamic>? ?? <String, dynamic>{};
+        final body = _asMap(response.data);
+        final userMap = _asMap(body['user']);
         return UserModel.fromJson(userMap);
       } on DioException catch (e) {
         throw RepositoryException(_dioClient.extractErrorMessage(e));
@@ -286,6 +300,89 @@ class AuthRepository {
     );
     _users.add(userBaru);
     return userBaru;
+  }
+
+  /// Memperbarui data profil pengguna yang sedang login.
+  Future<UserModel> updateProfile({
+    required String namaUser,
+    required String noWa,
+    String? kontakDarurat,
+    String? pekerjaan,
+  }) async {
+    final trimmedNama = namaUser.trim();
+    final trimmedWa = noWa.trim();
+    if (trimmedNama.isEmpty || trimmedWa.isEmpty) {
+      throw const RepositoryException(
+        'Nama lengkap dan nomor WhatsApp wajib diisi.',
+      );
+    }
+
+    final stored = await _sessionStorage.readSession();
+    final existing = _currentUser ?? stored.user;
+    if (existing == null) {
+      throw const RepositoryException(
+        'Sesi pengguna tidak ditemukan. Silakan login ulang.',
+      );
+    }
+
+    final cleanKontak =
+        (kontakDarurat != null && kontakDarurat.trim().isNotEmpty)
+        ? kontakDarurat.trim()
+        : null;
+    final cleanPekerjaan = (pekerjaan != null && pekerjaan.trim().isNotEmpty)
+        ? pekerjaan.trim()
+        : null;
+
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.put(
+          '/auth/profile',
+          data: {
+            'nama_user': trimmedNama,
+            'no_wa': trimmedWa,
+            'kontak_darurat': cleanKontak,
+            'pekerjaan': cleanPekerjaan,
+          },
+        );
+        final body = _asMap(response.data);
+        final userMap = _asMap(body['user']);
+        final updated = userMap.isNotEmpty
+            ? UserModel.fromJson(userMap)
+            : existing.copyWith(
+                namaUser: trimmedNama,
+                noWa: trimmedWa,
+                kontakDarurat: cleanKontak,
+                pekerjaan: cleanPekerjaan,
+              );
+        _currentUser = updated;
+        await _sessionStorage.saveSession(token: stored.token, user: updated);
+        return updated;
+      } on DioException catch (e) {
+        final code = e.response?.statusCode;
+        if (code != 404 && code != 405) {
+          throw RepositoryException(_dioClient.extractErrorMessage(e));
+        }
+      }
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    final updated = existing.copyWith(
+      namaUser: trimmedNama,
+      noWa: trimmedWa,
+      kontakDarurat: cleanKontak,
+      pekerjaan: cleanPekerjaan,
+    );
+
+    final idx = _users.indexWhere((u) => u.idUser == existing.idUser);
+    if (idx != -1) {
+      _users[idx] = updated;
+    }
+    _currentUser = updated;
+    await _sessionStorage.saveSession(
+      token: stored.token ?? 'local_session_${updated.idUser}',
+      user: updated,
+    );
+    return updated;
   }
 
   Future<void> logout() async {

@@ -13,6 +13,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthLoginRequested>(_onLoginRequested);
     on<AuthRegisterRequested>(_onRegisterRequested);
     on<AuthResetPasswordRequested>(_onResetPasswordRequested);
+    on<AuthProfileUpdateRequested>(_onProfileUpdateRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
   }
 
@@ -37,7 +38,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         email: event.email,
         password: event.password,
       );
-      emit(AuthSuccess(user: user, message: 'Login berhasil sebagai ${user.namaUser}.'));
+      emit(
+        AuthSuccess(
+          user: user,
+          message: 'Login berhasil sebagai ${user.namaUser}.',
+        ),
+      );
     } on RepositoryException catch (e) {
       emit(AuthFailure(e.message));
     } catch (e) {
@@ -88,6 +94,38 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       emit(AuthFailure(e.message));
     } catch (e) {
       emit(AuthFailure('Gagal mereset kata sandi: $e'));
+    }
+  }
+
+  Future<void> _onProfileUpdateRequested(
+    AuthProfileUpdateRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    final previousState = state;
+    emit(const AuthLoading());
+    try {
+      final updatedUser = await _repository.updateProfile(
+        namaUser: event.namaUser,
+        noWa: event.noWa,
+        kontakDarurat: event.kontakDarurat,
+        pekerjaan: event.pekerjaan,
+      );
+      emit(
+        AuthSuccess(
+          user: updatedUser,
+          message: 'Profil berhasil diperbarui.',
+        ),
+      );
+    } on RepositoryException catch (e) {
+      emit(AuthFailure(e.message));
+      if (previousState is AuthSuccess) {
+        emit(previousState);
+      }
+    } catch (e) {
+      emit(AuthFailure('Gagal memperbarui profil: $e'));
+      if (previousState is AuthSuccess) {
+        emit(previousState);
+      }
     }
   }
 

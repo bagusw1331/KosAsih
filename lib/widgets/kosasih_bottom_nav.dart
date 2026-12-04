@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../pages/profil_penghuni_page.dart';
+
 /// Bottom navigation bar bersama untuk seluruh halaman Mode Pemilik KosAsih.
 ///
 /// Urutan tab:
@@ -124,6 +126,7 @@ class PemilikBottomNav extends StatelessWidget {
 /// 1: Tagihan
 /// 2: Aduan
 /// 3: Panduan
+/// 4: Profil
 class PenghuniBottomNav extends StatelessWidget {
   const PenghuniBottomNav({
     super.key,
@@ -141,6 +144,7 @@ class PenghuniBottomNav extends StatelessWidget {
     '/rincian-tagihan',
     '/laporan-aduan',
     '/panduan-kos',
+    '/profil-penghuni',
   ];
 
   void _handleTap(BuildContext context, int index) {
@@ -149,6 +153,17 @@ class PenghuniBottomNav extends StatelessWidget {
       return;
     }
     if (index == currentIndex && !allowReselectCurrent) return;
+    if (index == 4) {
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder<void>(
+          settings: const RouteSettings(name: ProfilPenghuniPage.routeName),
+          pageBuilder: (_, __, ___) => const ProfilPenghuniPage(),
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+        ),
+      );
+      return;
+    }
     Navigator.of(context).pushReplacementNamed(_routes[index]);
   }
 
@@ -198,6 +213,11 @@ class PenghuniBottomNav extends StatelessWidget {
             icon: Icon(Icons.menu_book_outlined),
             activeIcon: Icon(Icons.menu_book),
             label: 'Panduan',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.person_outline),
+            activeIcon: Icon(Icons.person),
+            label: 'Profil',
           ),
         ],
       ),
