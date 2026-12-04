@@ -23,10 +23,64 @@ class RoomCreated extends RoomTenantEvent {
   final List<String> fasilitas;
 }
 
+class RoomUpdated extends RoomTenantEvent {
+  const RoomUpdated({
+    required this.idKamar,
+    required this.nomorKamar,
+    required this.lantai,
+    required this.tipeKamar,
+    required this.hargaSewa,
+    required this.fasilitas,
+    required this.statusKamar,
+    this.catatanKondisi,
+  });
+
+  final int idKamar;
+  final String nomorKamar;
+  final int lantai;
+  final String tipeKamar;
+  final int hargaSewa;
+  final List<String> fasilitas;
+  final String statusKamar;
+  final String? catatanKondisi;
+}
+
 class RoomDeleted extends RoomTenantEvent {
   const RoomDeleted(this.idKamar);
 
   final int idKamar;
+}
+
+class TenantAssigned extends RoomTenantEvent {
+  const TenantAssigned({
+    required this.namaUser,
+    required this.email,
+    required this.noWa,
+    this.kontakDarurat,
+    this.pekerjaan,
+    required this.idKamar,
+    required this.tglMulaiSewa,
+    this.durasiBulan = 1,
+  });
+
+  final String namaUser;
+  final String email;
+  final String noWa;
+  final String? kontakDarurat;
+  final String? pekerjaan;
+  final int idKamar;
+  final String tglMulaiSewa;
+  final int durasiBulan;
+}
+
+class TenantMoved extends RoomTenantEvent {
+  const TenantMoved({
+    required this.idUser,
+    required this.idKamarBaru,
+  });
+
+  final int idUser;
+  final int idKamarBaru;
 }
 
 class TenantCheckedOut extends RoomTenantEvent {

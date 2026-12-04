@@ -11,7 +11,10 @@ class RoomTenantBloc extends Bloc<RoomTenantEvent, RoomTenantState> {
       super(const RoomTenantInitial()) {
     on<RoomTenantRequested>(_onRequested);
     on<RoomCreated>(_onRoomCreated);
+    on<RoomUpdated>(_onRoomUpdated);
     on<RoomDeleted>(_onRoomDeleted);
+    on<TenantAssigned>(_onTenantAssigned);
+    on<TenantMoved>(_onTenantMoved);
     on<TenantCheckedOut>(_onTenantCheckedOut);
     on<GuestReportCreated>(_onGuestReportCreated);
   }
@@ -68,6 +71,39 @@ class RoomTenantBloc extends Bloc<RoomTenantEvent, RoomTenantState> {
     }
   }
 
+  Future<void> _onRoomUpdated(
+    RoomUpdated event,
+    Emitter<RoomTenantState> emit,
+  ) async {
+    emit(const RoomTenantLoading());
+    try {
+      final updated = await _repository.updateRoom(
+        idKamar: event.idKamar,
+        nomorKamar: event.nomorKamar,
+        lantai: event.lantai,
+        tipeKamar: event.tipeKamar,
+        hargaSewa: event.hargaSewa,
+        fasilitas: event.fasilitas,
+        statusKamar: event.statusKamar,
+        catatanKondisi: event.catatanKondisi,
+      );
+      final data = await _repository.fetchAll();
+      emit(
+        RoomTenantLoaded(
+          rooms: data.rooms,
+          tenants: data.tenants,
+          guestReports: data.guestReports,
+          actionMessage:
+              'Detail Kamar ${updated.nomorKamar} berhasil diperbarui.',
+        ),
+      );
+    } on RepositoryException catch (e) {
+      emit(RoomTenantFailure(e.message));
+    } catch (e) {
+      emit(RoomTenantFailure('Gagal memperbarui kamar: $e'));
+    }
+  }
+
   Future<void> _onRoomDeleted(
     RoomDeleted event,
     Emitter<RoomTenantState> emit,
@@ -86,6 +122,66 @@ class RoomTenantBloc extends Bloc<RoomTenantEvent, RoomTenantState> {
       );
     } catch (e) {
       emit(RoomTenantFailure('Gagal menghapus kamar: $e'));
+    }
+  }
+
+  Future<void> _onTenantAssigned(
+    TenantAssigned event,
+    Emitter<RoomTenantState> emit,
+  ) async {
+    emit(const RoomTenantLoading());
+    try {
+      final tenant = await _repository.assignTenant(
+        namaUser: event.namaUser,
+        email: event.email,
+        noWa: event.noWa,
+        kontakDarurat: event.kontakDarurat,
+        pekerjaan: event.pekerjaan,
+        idKamar: event.idKamar,
+        tglMulaiSewa: event.tglMulaiSewa,
+        durasiBulan: event.durasiBulan,
+      );
+      final data = await _repository.fetchAll();
+      emit(
+        RoomTenantLoaded(
+          rooms: data.rooms,
+          tenants: data.tenants,
+          guestReports: data.guestReports,
+          actionMessage:
+              '${tenant.namaUser} berhasil ditempatkan di Kamar ${tenant.kodeKamar}.',
+        ),
+      );
+    } on RepositoryException catch (e) {
+      emit(RoomTenantFailure(e.message));
+    } catch (e) {
+      emit(RoomTenantFailure('Gagal menambahkan penghuni: $e'));
+    }
+  }
+
+  Future<void> _onTenantMoved(
+    TenantMoved event,
+    Emitter<RoomTenantState> emit,
+  ) async {
+    emit(const RoomTenantLoading());
+    try {
+      final moved = await _repository.moveTenant(
+        idUser: event.idUser,
+        idKamarBaru: event.idKamarBaru,
+      );
+      final data = await _repository.fetchAll();
+      emit(
+        RoomTenantLoaded(
+          rooms: data.rooms,
+          tenants: data.tenants,
+          guestReports: data.guestReports,
+          actionMessage:
+              '${moved.namaUser} berhasil dipindahkan ke Kamar ${moved.kodeKamar}.',
+        ),
+      );
+    } on RepositoryException catch (e) {
+      emit(RoomTenantFailure(e.message));
+    } catch (e) {
+      emit(RoomTenantFailure('Gagal memindahkan kamar penghuni: $e'));
     }
   }
 

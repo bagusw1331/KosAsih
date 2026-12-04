@@ -166,17 +166,21 @@ class RoomTenantRepository {
     if (_dioClient.isRemoteEnabled) {
       try {
         final responses = await Future.wait([
-          _dioClient.dio.get<Map<String, dynamic>>('/kamar'),
-          _dioClient.dio.get<Map<String, dynamic>>('/penghuni'),
-          _dioClient.dio.get<Map<String, dynamic>>('/tamu'),
+          _dioClient.dio.get('/kamar'),
+          _dioClient.dio.get('/penghuni'),
+          _dioClient.dio.get('/tamu'),
         ]);
-        final rooms = (responses[0].data?['data'] as List<dynamic>? ?? <dynamic>[])
+        final roomsBody = responses[0].data as Map<String, dynamic>?;
+        final tenantsBody = responses[1].data as Map<String, dynamic>?;
+        final guestsBody = responses[2].data as Map<String, dynamic>?;
+
+        final rooms = (roomsBody?['data'] as List<dynamic>? ?? <dynamic>[])
             .map((e) => KamarModel.fromJson(e as Map<String, dynamic>))
             .toList();
-        final tenants = (responses[1].data?['data'] as List<dynamic>? ?? <dynamic>[])
+        final tenants = (tenantsBody?['data'] as List<dynamic>? ?? <dynamic>[])
             .map((e) => UserModel.fromJson(e as Map<String, dynamic>))
             .toList();
-        final guests = (responses[2].data?['data'] as List<dynamic>? ?? <dynamic>[])
+        final guests = (guestsBody?['data'] as List<dynamic>? ?? <dynamic>[])
             .map((e) => TamuModel.fromJson(e as Map<String, dynamic>))
             .toList();
         return (rooms: rooms, tenants: tenants, guestReports: guests);
@@ -206,7 +210,7 @@ class RoomTenantRepository {
 
     if (_dioClient.isRemoteEnabled) {
       try {
-        final response = await _dioClient.dio.post<Map<String, dynamic>>(
+        final response = await _dioClient.dio.post(
           '/kamar',
           data: <String, dynamic>{
             'nomor_kamar': nomorKamar.trim().toUpperCase(),
@@ -218,9 +222,8 @@ class RoomTenantRepository {
             'fasilitas': fasilitas,
           },
         );
-        return KamarModel.fromJson(
-          response.data?['data'] as Map<String, dynamic>,
-        );
+        final body = response.data as Map<String, dynamic>?;
+        return KamarModel.fromJson(body?['data'] as Map<String, dynamic>);
       } on DioException catch (e) {
         throw RepositoryException(_dioClient.extractErrorMessage(e));
       }
@@ -246,6 +249,68 @@ class RoomTenantRepository {
     return room;
   }
 
+  Future<KamarModel> updateRoom({
+    required int idKamar,
+    required String nomorKamar,
+    required int lantai,
+    required String tipeKamar,
+    required int hargaSewa,
+    required List<String> fasilitas,
+    required String statusKamar,
+    String? catatanKondisi,
+  }) async {
+    if (nomorKamar.trim().isEmpty) {
+      throw const RepositoryException('Kode kamar wajib diisi.');
+    }
+
+    final normalizedKode = nomorKamar.trim().toUpperCase();
+    final normalizedTipe = tipeKamar.trim().isEmpty
+        ? 'KosAsih Residence Lt. $lantai'
+        : tipeKamar.trim();
+    final normalizedCatatan =
+        (catatanKondisi != null && catatanKondisi.trim().isNotEmpty)
+        ? catatanKondisi.trim()
+        : null;
+
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.put(
+          '/kamar/$idKamar',
+          data: <String, dynamic>{
+            'nomor_kamar': normalizedKode,
+            'lantai': lantai,
+            'tipe_kamar': normalizedTipe,
+            'harga_sewa': hargaSewa,
+            'fasilitas': fasilitas,
+            'status_kamar': statusKamar,
+            'catatan_kondisi': normalizedCatatan,
+          },
+        );
+        final body = response.data as Map<String, dynamic>?;
+        return KamarModel.fromJson(body?['data'] as Map<String, dynamic>);
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final idx = _rooms.indexWhere((r) => r.idKamar == idKamar);
+    if (idx == -1) {
+      throw const RepositoryException('Data kamar tidak ditemukan.');
+    }
+    final updated = _rooms[idx].copyWith(
+      nomorKamar: normalizedKode,
+      lantai: lantai,
+      tipeKamar: normalizedTipe,
+      hargaSewa: hargaSewa,
+      fasilitas: fasilitas,
+      statusKamar: statusKamar,
+      catatanKondisi: normalizedCatatan,
+    );
+    _rooms[idx] = updated;
+    return updated;
+  }
+
   Future<void> deleteRoom(int idKamar) async {
     if (_dioClient.isRemoteEnabled) {
       try {
@@ -258,6 +323,186 @@ class RoomTenantRepository {
 
     await Future<void>.delayed(const Duration(milliseconds: 200));
     _rooms.removeWhere((r) => r.idKamar == idKamar);
+  }
+
+  Future<UserModel> assignTenant({
+    required String namaUser,
+    required String email,
+    required String noWa,
+    String? kontakDarurat,
+    String? pekerjaan,
+    required int idKamar,
+    required String tglMulaiSewa,
+    int durasiBulan = 1,
+  }) async {
+    if (namaUser.trim().isEmpty) {
+      throw const RepositoryException('Nama penghuni wajib diisi.');
+    }
+    if (noWa.trim().isEmpty) {
+      throw const RepositoryException('Nomor WhatsApp wajib diisi.');
+    }
+
+    final normalizedEmail = email.trim().isEmpty
+        ? '${namaUser.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '')}@kosasih.id'
+        : email.trim();
+
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.post(
+          '/penghuni',
+          data: <String, dynamic>{
+            'nama_user': namaUser.trim(),
+            'email': normalizedEmail,
+            'no_wa': noWa.trim(),
+            'kontak_darurat': kontakDarurat?.trim(),
+            'pekerjaan': pekerjaan?.trim().isEmpty == true
+                ? 'Penghuni'
+                : pekerjaan?.trim(),
+            'id_kamar': idKamar,
+            'tgl_mulai_sewa': tglMulaiSewa,
+            'durasi_bulan': durasiBulan,
+          },
+        );
+        final body = response.data as Map<String, dynamic>?;
+        return UserModel.fromJson(body?['data'] as Map<String, dynamic>);
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final roomIdx = _rooms.indexWhere((r) => r.idKamar == idKamar);
+    if (roomIdx == -1) {
+      throw const RepositoryException('Kamar tujuan tidak ditemukan.');
+    }
+    final targetRoom = _rooms[roomIdx];
+    final nextId = _tenants.isEmpty
+        ? 1
+        : _tenants.map((e) => e.idUser).reduce((a, b) => a > b ? a : b) + 1;
+
+    final created = UserModel(
+      idUser: nextId,
+      namaUser: namaUser.trim(),
+      email: normalizedEmail,
+      noWa: noWa.trim(),
+      kontakDarurat: kontakDarurat?.trim().isEmpty == true
+          ? null
+          : kontakDarurat?.trim(),
+      pekerjaan: pekerjaan?.trim().isEmpty == true
+          ? 'Penghuni'
+          : pekerjaan?.trim(),
+      role: 'penghuni',
+      idKamar: targetRoom.idKamar,
+      kodeKamar: targetRoom.nomorKamar,
+      lantai: targetRoom.lantai,
+      tglMulaiSewa: tglMulaiSewa,
+      statusSewa: 'sewa_aktif',
+    );
+    _tenants.insert(0, created);
+
+    _rooms[roomIdx] = KamarModel(
+      idKamar: targetRoom.idKamar,
+      nomorKamar: targetRoom.nomorKamar,
+      lantai: targetRoom.lantai,
+      tipeKamar: targetRoom.tipeKamar,
+      hargaSewa: targetRoom.hargaSewa,
+      fasilitas: targetRoom.fasilitas,
+      statusKamar: 'terisi',
+      catatanKondisi:
+          targetRoom.catatanKondisi ??
+          'Kondisi Prima: Seluruh fasilitas berfungsi normal.',
+      namaPenghuni: created.namaUser,
+      tglSelesaiSewa: 'Kontrak $durasiBulan Bln',
+      adaKomplainAktif: targetRoom.adaKomplainAktif,
+      nomorTiketKomplain: targetRoom.nomorTiketKomplain,
+    );
+
+    return created;
+  }
+
+  Future<UserModel> moveTenant({
+    required int idUser,
+    required int idKamarBaru,
+  }) async {
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.post(
+          '/penghuni/$idUser/pindah',
+          data: <String, dynamic>{'id_kamar_baru': idKamarBaru},
+        );
+        final body = response.data as Map<String, dynamic>?;
+        return UserModel.fromJson(body?['data'] as Map<String, dynamic>);
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final tenantIdx = _tenants.indexWhere((t) => t.idUser == idUser);
+    if (tenantIdx == -1) {
+      throw const RepositoryException('Data penghuni tidak ditemukan.');
+    }
+    final newRoomIdx = _rooms.indexWhere((r) => r.idKamar == idKamarBaru);
+    if (newRoomIdx == -1) {
+      throw const RepositoryException('Kamar tujuan tidak ditemukan.');
+    }
+
+    final tenant = _tenants[tenantIdx];
+    final newRoom = _rooms[newRoomIdx];
+    String? existingContract = 'S.d Okt 2027';
+
+    if (tenant.idKamar != null) {
+      final oldRoomIdx = _rooms.indexWhere((r) => r.idKamar == tenant.idKamar);
+      if (oldRoomIdx != -1) {
+        final oldRoom = _rooms[oldRoomIdx];
+        existingContract = oldRoom.tglSelesaiSewa ?? existingContract;
+        _rooms[oldRoomIdx] = KamarModel(
+          idKamar: oldRoom.idKamar,
+          nomorKamar: oldRoom.nomorKamar,
+          lantai: oldRoom.lantai,
+          tipeKamar: oldRoom.tipeKamar,
+          hargaSewa: oldRoom.hargaSewa,
+          fasilitas: oldRoom.fasilitas,
+          statusKamar: 'siap_huni',
+          catatanKondisi:
+              'Siap Huni: Kosong setelah perpindahan penghuni sebelumnya.',
+          adaKomplainAktif: oldRoom.adaKomplainAktif,
+          nomorTiketKomplain: oldRoom.nomorTiketKomplain,
+        );
+      }
+    }
+
+    _rooms[newRoomIdx] = KamarModel(
+      idKamar: newRoom.idKamar,
+      nomorKamar: newRoom.nomorKamar,
+      lantai: newRoom.lantai,
+      tipeKamar: newRoom.tipeKamar,
+      hargaSewa: newRoom.hargaSewa,
+      fasilitas: newRoom.fasilitas,
+      statusKamar: 'terisi',
+      catatanKondisi: newRoom.catatanKondisi,
+      namaPenghuni: tenant.namaUser,
+      tglSelesaiSewa: existingContract,
+      adaKomplainAktif: newRoom.adaKomplainAktif,
+      nomorTiketKomplain: newRoom.nomorTiketKomplain,
+    );
+
+    final updatedTenant = UserModel(
+      idUser: tenant.idUser,
+      namaUser: tenant.namaUser,
+      email: tenant.email,
+      noWa: tenant.noWa,
+      kontakDarurat: tenant.kontakDarurat,
+      pekerjaan: tenant.pekerjaan,
+      role: tenant.role,
+      idKamar: newRoom.idKamar,
+      kodeKamar: newRoom.nomorKamar,
+      lantai: newRoom.lantai,
+      tglMulaiSewa: tenant.tglMulaiSewa,
+      statusSewa: tenant.statusSewa,
+    );
+    _tenants[tenantIdx] = updatedTenant;
+    return updatedTenant;
   }
 
   Future<void> checkOutTenant(int idUser) async {
@@ -273,7 +518,26 @@ class RoomTenantRepository {
     await Future<void>.delayed(const Duration(milliseconds: 200));
     final idx = _tenants.indexWhere((t) => t.idUser == idUser);
     if (idx != -1) {
-      _tenants[idx] = _tenants[idx].copyWith(statusSewa: 'check_out');
+      final tenant = _tenants[idx];
+      _tenants[idx] = tenant.copyWith(statusSewa: 'check_out');
+      if (tenant.idKamar != null) {
+        final rIdx = _rooms.indexWhere((r) => r.idKamar == tenant.idKamar);
+        if (rIdx != -1) {
+          final room = _rooms[rIdx];
+          _rooms[rIdx] = KamarModel(
+            idKamar: room.idKamar,
+            nomorKamar: room.nomorKamar,
+            lantai: room.lantai,
+            tipeKamar: room.tipeKamar,
+            hargaSewa: room.hargaSewa,
+            fasilitas: room.fasilitas,
+            statusKamar: 'siap_huni',
+            catatanKondisi: 'Siap Huni: Penghuni sebelumnya telah check-out.',
+            adaKomplainAktif: room.adaKomplainAktif,
+            nomorTiketKomplain: room.nomorTiketKomplain,
+          );
+        }
+      }
     }
   }
 
@@ -299,7 +563,7 @@ class RoomTenantRepository {
 
     if (_dioClient.isRemoteEnabled) {
       try {
-        final response = await _dioClient.dio.post<Map<String, dynamic>>(
+        final response = await _dioClient.dio.post(
           '/tamu',
           data: <String, dynamic>{
             'id_user': idUser,
@@ -313,9 +577,8 @@ class RoomTenantRepository {
             'keterangan': keterangan?.trim(),
           },
         );
-        return TamuModel.fromJson(
-          response.data?['data'] as Map<String, dynamic>,
-        );
+        final body = response.data as Map<String, dynamic>?;
+        return TamuModel.fromJson(body?['data'] as Map<String, dynamic>);
       } on DioException catch (e) {
         throw RepositoryException(_dioClient.extractErrorMessage(e));
       }

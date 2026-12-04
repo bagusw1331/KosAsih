@@ -2,11 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/utils/formatters.dart';
+import '../core/utils/wa_launcher.dart';
 import '../data/models/pembayaran_model.dart';
 import '../data/models/pengaturan_model.dart';
 import '../logic/billing_bloc/billing_bloc.dart';
 import '../logic/billing_bloc/billing_event.dart';
 import '../logic/billing_bloc/billing_state.dart';
+import '../logic/room_tenant_bloc/room_tenant_bloc.dart';
+import '../logic/room_tenant_bloc/room_tenant_event.dart';
+import '../logic/room_tenant_bloc/room_tenant_state.dart';
 
 class AturanDendaPage extends StatefulWidget {
   const AturanDendaPage({super.key});
@@ -30,6 +34,10 @@ class _AturanDendaPageState extends State<AturanDendaPage> {
   void initState() {
     super.initState();
     context.read<BillingBloc>().add(const BillingRequested());
+    final roomTenantBloc = context.read<RoomTenantBloc>();
+    if (roomTenantBloc.state is! RoomTenantLoaded) {
+      roomTenantBloc.add(const RoomTenantRequested());
+    }
   }
 
   @override
@@ -58,6 +66,44 @@ class _AturanDendaPageState extends State<AturanDendaPage> {
         batasToleransiHari: _toleransiHari,
       ),
     );
+  }
+
+  Future<void> _kirimFcmDanWhatsApp(PembayaranModel tagihan) async {
+    context.read<BillingBloc>().add(BillingReminderSent(tagihan));
+
+    String? noWa;
+    final rtState = context.read<RoomTenantBloc>().state;
+    if (rtState is RoomTenantLoaded) {
+      final tenant = rtState.tenants
+          .where((t) => t.idUser == tagihan.idUser)
+          .firstOrNull;
+      noWa = tenant?.noWa;
+    }
+
+    if (noWa == null || noWa.trim().isEmpty || noWa.trim() == '-') {
+      return;
+    }
+
+    final pesanWa =
+        'Halo ${tagihan.namaPenghuni} (Kamar ${tagihan.kodeKamar}), '
+        'pengingat tagihan sewa ${tagihan.periodePembayaran} telah melewati jatuh tempo '
+        '(${tagihan.tenggatPembayaran}) selama ${tagihan.hariTerlambat} hari. '
+        'Total tagihan berjalan: ${AppFormatters.formatRupiah(tagihan.totalTagihan)} '
+        '(termasuk denda ${AppFormatters.formatRupiah(tagihan.dendaPembayaran)}). '
+        'Mohon segera melakukan pembayaran. Terima kasih - KosAsih Residence.';
+
+    final waStatus = await WaLauncher.openChat(
+      rawPhone: noWa,
+      namaPenghuni: tagihan.namaPenghuni,
+      kodeKamar: tagihan.kodeKamar,
+      customMessage: pesanWa,
+    );
+
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('FCM terkirim • $waStatus')),
+      );
+    }
   }
 
   void _pilihTanggalJatuhTempo() {
@@ -1206,9 +1252,7 @@ class _AturanDendaPageState extends State<AturanDendaPage> {
                   child: SizedBox(
                     height: 40,
                     child: ElevatedButton(
-                      onPressed: () => context
-                          .read<BillingBloc>()
-                          .add(BillingReminderSent(tagihan)),
+                      onPressed: () => _kirimFcmDanWhatsApp(tagihan),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFDC2626),
                         foregroundColor: Colors.white,

@@ -169,6 +169,8 @@ try {
                     'INSERT INTO kostasih_tr_hunian (id_user, id_kamar, tgl_mulai_sewa, status_sewa)
                      VALUES (:uid, :kid, CURDATE(), "sewa_aktif")'
                 )->execute(['uid' => $userId, 'kid' => $room['id_kamar']]);
+                $pdo->prepare('UPDATE kostasih_md_kamar SET status_kamar = "terisi" WHERE id_kamar = :kid')
+                    ->execute(['kid' => (int) $room['id_kamar']]);
             }
         }
 
@@ -680,6 +682,72 @@ try {
         respond(201, ['data' => $stmt->fetch()]);
     }
 
+    if ($method === 'PUT' && preg_match('#^/api/kamar/(\d+)$#', $path, $m)) {
+        $id = (int) $m[1];
+        $body = jsonBody();
+        $nomor = strtoupper(trim((string) ($body['nomor_kamar'] ?? '')));
+        $lantai = (int) ($body['lantai'] ?? 1);
+        $tipe = trim((string) ($body['tipe_kamar'] ?? "KosAsih Residence Lt. {$lantai}"));
+        $harga = (int) ($body['harga_sewa'] ?? 1200000);
+        $fasilitas = is_array($body['fasilitas'] ?? null)
+            ? implode(', ', $body['fasilitas'])
+            : trim((string) ($body['fasilitas'] ?? ''));
+        $statusKamar = trim((string) ($body['status_kamar'] ?? 'siap_huni'));
+        $catatan = isset($body['catatan_kondisi']) && trim((string) $body['catatan_kondisi']) !== ''
+            ? trim((string) $body['catatan_kondisi'])
+            : null;
+
+        if ($nomor === '') {
+            respond(422, ['message' => 'Kode kamar wajib diisi.']);
+        }
+        if (!in_array($statusKamar, ['siap_huni', 'terisi', 'perbaikan'], true)) {
+            respond(422, ['message' => 'Status kamar tidak valid.']);
+        }
+
+        $upd = $pdo->prepare(
+            'UPDATE kostasih_md_kamar
+             SET nomor_kamar = :nomor,
+                 lantai = :lantai,
+                 tipe_kamar = :tipe,
+                 harga_sewa = :harga,
+                 fasilitas = :fasilitas,
+                 status_kamar = :status,
+                 catatan_kondisi = :catatan
+             WHERE id_kamar = :id'
+        );
+        $upd->execute([
+            'nomor'     => $nomor,
+            'lantai'    => $lantai,
+            'tipe'      => $tipe,
+            'harga'     => $harga,
+            'fasilitas' => $fasilitas,
+            'status'    => $statusKamar,
+            'catatan'   => $catatan,
+            'id'        => $id,
+        ]);
+
+        $stmt = $pdo->prepare(
+            'SELECT k.*,
+                    u.nama_user AS nama_penghuni,
+                    DATE_FORMAT(h.tgl_selesai_sewa, "S.d %b %Y") AS tgl_selesai_sewa,
+                    EXISTS(
+                      SELECT 1 FROM kostasih_tr_komplain c
+                      WHERE c.id_kamar = k.id_kamar AND c.status_komplain <> "selesai"
+                    ) AS ada_komplain_aktif
+             FROM kostasih_md_kamar k
+             LEFT JOIN kostasih_tr_hunian h ON h.id_kamar = k.id_kamar AND h.status_sewa <> "check_out"
+             LEFT JOIN kostasih_md_user u ON u.id_user = h.id_user
+             WHERE k.id_kamar = :id
+             LIMIT 1'
+        );
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            respond(404, ['message' => 'Data kamar tidak ditemukan.']);
+        }
+        respond(200, ['data' => $row]);
+    }
+
     if ($method === 'DELETE' && preg_match('#^/api/kamar/(\d+)$#', $path, $m)) {
         $id = (int) $m[1];
         $pdo->prepare('DELETE FROM kostasih_md_kamar WHERE id_kamar = :id')->execute(['id' => $id]);
@@ -691,12 +759,198 @@ try {
             'SELECT u.id_user, u.nama_user, u.email, u.no_wa, u.kontak_darurat, u.pekerjaan, u.role, u.status_akun,
                     h.id_kamar, k.nomor_kamar, k.lantai, h.tgl_mulai_sewa, h.tgl_selesai_sewa, h.status_sewa
              FROM kostasih_md_user u
-             LEFT JOIN kostasih_tr_hunian h ON h.id_user = u.id_user
+             LEFT JOIN kostasih_tr_hunian h ON h.id_hunian = (
+                SELECT MAX(h2.id_hunian)
+                FROM kostasih_tr_hunian h2
+                WHERE h2.id_user = u.id_user
+             )
              LEFT JOIN kostasih_md_kamar k ON k.id_kamar = h.id_kamar
              WHERE u.role = "penghuni"
-             ORDER BY u.id_user ASC'
+             ORDER BY u.id_user DESC'
         )->fetchAll();
         respond(200, ['data' => $rows]);
+    }
+
+    if ($method === 'POST' && $path === '/api/penghuni') {
+        $body = jsonBody();
+        $nama = trim((string) ($body['nama_user'] ?? ''));
+        $email = strtolower(trim((string) ($body['email'] ?? '')));
+        $noWa = trim((string) ($body['no_wa'] ?? ''));
+        $kontakDarurat = isset($body['kontak_darurat']) && trim((string) $body['kontak_darurat']) !== ''
+            ? trim((string) $body['kontak_darurat'])
+            : null;
+        $pekerjaan = isset($body['pekerjaan']) && trim((string) $body['pekerjaan']) !== ''
+            ? trim((string) $body['pekerjaan'])
+            : 'Penghuni';
+        $idKamar = (int) ($body['id_kamar'] ?? 0);
+        $tglMulaiRaw = trim((string) ($body['tgl_mulai_sewa'] ?? ''));
+        $durasiBulan = max(1, (int) ($body['durasi_bulan'] ?? 1));
+
+        if ($nama === '' || $noWa === '' || $idKamar <= 0) {
+            respond(422, ['message' => 'Nama penghuni, nomor WhatsApp, dan kamar tujuan wajib diisi.']);
+        }
+
+        $roomStmt = $pdo->prepare('SELECT id_kamar, nomor_kamar, lantai FROM kostasih_md_kamar WHERE id_kamar = :kid LIMIT 1');
+        $roomStmt->execute(['kid' => $idKamar]);
+        $room = $roomStmt->fetch();
+        if (!$room) {
+            respond(404, ['message' => 'Kamar tujuan tidak ditemukan.']);
+        }
+
+        if ($email === '') {
+            $slug = preg_replace('/[^a-z0-9]/', '', strtolower($nama)) ?: 'penghuni';
+            $email = $slug . '_' . time() . '@kosasih.id';
+        }
+
+        $startDt = ($tglMulaiRaw !== '' ? date_create($tglMulaiRaw) : false) ?: new DateTimeImmutable();
+        $tglMulai = $startDt->format('Y-m-d');
+        $tglSelesai = $startDt->modify('+' . $durasiBulan . ' months')->format('Y-m-d');
+
+        $pdo->beginTransaction();
+        try {
+            $existingStmt = $pdo->prepare('SELECT id_user FROM kostasih_md_user WHERE LOWER(email) = :email LIMIT 1');
+            $existingStmt->execute(['email' => $email]);
+            $existingUser = $existingStmt->fetch();
+
+            if ($existingUser) {
+                $userId = (int) $existingUser['id_user'];
+                $pdo->prepare(
+                    'UPDATE kostasih_md_user
+                     SET nama_user = :nama, no_wa = :wa, kontak_darurat = :darurat, pekerjaan = :kerja, status_akun = "aktif"
+                     WHERE id_user = :uid'
+                )->execute([
+                    'nama'    => $nama,
+                    'wa'      => $noWa,
+                    'darurat' => $kontakDarurat,
+                    'kerja'   => $pekerjaan,
+                    'uid'     => $userId,
+                ]);
+            } else {
+                $hash = password_hash('kosasih123', PASSWORD_BCRYPT);
+                $insUser = $pdo->prepare(
+                    'INSERT INTO kostasih_md_user (nama_user, email, password_hash, no_wa, kontak_darurat, pekerjaan, role, status_akun)
+                     VALUES (:nama, :email, :hash, :wa, :darurat, :kerja, "penghuni", "aktif")'
+                );
+                $insUser->execute([
+                    'nama'    => $nama,
+                    'email'   => $email,
+                    'hash'    => $hash,
+                    'wa'      => $noWa,
+                    'darurat' => $kontakDarurat,
+                    'kerja'   => $pekerjaan,
+                ]);
+                $userId = (int) $pdo->lastInsertId();
+            }
+
+            $pdo->prepare(
+                'INSERT INTO kostasih_tr_hunian (id_user, id_kamar, tgl_mulai_sewa, tgl_selesai_sewa, status_sewa)
+                 VALUES (:uid, :kid, :mulai, :selesai, "sewa_aktif")'
+            )->execute([
+                'uid'     => $userId,
+                'kid'     => $idKamar,
+                'mulai'   => $tglMulai,
+                'selesai' => $tglSelesai,
+            ]);
+
+            $pdo->prepare('UPDATE kostasih_md_kamar SET status_kamar = "terisi" WHERE id_kamar = :kid')
+                ->execute(['kid' => $idKamar]);
+
+            $pdo->commit();
+        } catch (Throwable $txErr) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $txErr;
+        }
+
+        $fetch = $pdo->prepare(
+            'SELECT u.id_user, u.nama_user, u.email, u.no_wa, u.kontak_darurat, u.pekerjaan, u.role, u.status_akun,
+                    h.id_kamar, k.nomor_kamar, k.lantai, h.tgl_mulai_sewa, h.tgl_selesai_sewa, h.status_sewa
+             FROM kostasih_md_user u
+             LEFT JOIN kostasih_tr_hunian h ON h.id_user = u.id_user AND h.status_sewa <> "check_out"
+             LEFT JOIN kostasih_md_kamar k ON k.id_kamar = h.id_kamar
+             WHERE u.id_user = :uid
+             ORDER BY h.id_hunian DESC
+             LIMIT 1'
+        );
+        $fetch->execute(['uid' => $userId]);
+        respond(201, ['data' => $fetch->fetch()]);
+    }
+
+    if ($method === 'POST' && preg_match('#^/api/penghuni/(\d+)/pindah$#', $path, $m)) {
+        $idUser = (int) $m[1];
+        $body = jsonBody();
+        $idKamarBaru = (int) ($body['id_kamar_baru'] ?? 0);
+
+        if ($idKamarBaru <= 0) {
+            respond(422, ['message' => 'Kamar tujuan wajib dipilih.']);
+        }
+
+        $newRoomStmt = $pdo->prepare('SELECT id_kamar, nomor_kamar, lantai FROM kostasih_md_kamar WHERE id_kamar = :kid LIMIT 1');
+        $newRoomStmt->execute(['kid' => $idKamarBaru]);
+        $newRoom = $newRoomStmt->fetch();
+        if (!$newRoom) {
+            respond(404, ['message' => 'Kamar tujuan tidak ditemukan.']);
+        }
+
+        $pdo->beginTransaction();
+        try {
+            $hunianStmt = $pdo->prepare(
+                'SELECT id_hunian, id_kamar FROM kostasih_tr_hunian
+                 WHERE id_user = :uid AND status_sewa <> "check_out"
+                 ORDER BY id_hunian DESC LIMIT 1'
+            );
+            $hunianStmt->execute(['uid' => $idUser]);
+            $activeHunian = $hunianStmt->fetch();
+
+            if ($activeHunian) {
+                $oldKamarId = (int) $activeHunian['id_kamar'];
+                if ($oldKamarId !== $idKamarBaru) {
+                    $pdo->prepare('UPDATE kostasih_md_kamar SET status_kamar = "siap_huni" WHERE id_kamar = :oldKid')
+                        ->execute(['oldKid' => $oldKamarId]);
+                }
+                $pdo->prepare('UPDATE kostasih_tr_hunian SET id_kamar = :newKid WHERE id_hunian = :hid')
+                    ->execute([
+                        'newKid' => $idKamarBaru,
+                        'hid'    => (int) $activeHunian['id_hunian'],
+                    ]);
+            } else {
+                $pdo->prepare(
+                    'INSERT INTO kostasih_tr_hunian (id_user, id_kamar, tgl_mulai_sewa, status_sewa)
+                     VALUES (:uid, :newKid, CURDATE(), "sewa_aktif")'
+                )->execute([
+                    'uid'    => $idUser,
+                    'newKid' => $idKamarBaru,
+                ]);
+            }
+
+            $pdo->prepare('UPDATE kostasih_md_kamar SET status_kamar = "terisi" WHERE id_kamar = :newKid')
+                ->execute(['newKid' => $idKamarBaru]);
+
+            $pdo->commit();
+        } catch (Throwable $txErr) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $txErr;
+        }
+
+        $fetch = $pdo->prepare(
+            'SELECT u.id_user, u.nama_user, u.email, u.no_wa, u.kontak_darurat, u.pekerjaan, u.role, u.status_akun,
+                    h.id_kamar, k.nomor_kamar, k.lantai, h.tgl_mulai_sewa, h.tgl_selesai_sewa, h.status_sewa
+             FROM kostasih_md_user u
+             LEFT JOIN kostasih_tr_hunian h ON h.id_user = u.id_user AND h.status_sewa <> "check_out"
+             LEFT JOIN kostasih_md_kamar k ON k.id_kamar = h.id_kamar
+             WHERE u.id_user = :uid
+             ORDER BY h.id_hunian DESC
+             LIMIT 1'
+        );
+        $fetch->execute(['uid' => $idUser]);
+        $row = $fetch->fetch();
+        if (!$row) {
+            respond(404, ['message' => 'Data penghuni tidak ditemukan.']);
+        }
+        respond(200, ['data' => $row]);
     }
 
     if ($method === 'POST' && preg_match('#^/api/penghuni/(\d+)/checkout$#', $path, $m)) {
