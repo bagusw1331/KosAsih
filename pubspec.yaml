@@ -37,6 +37,7 @@ dependencies:
   flutter_bloc: ^9.1.2
   file_picker: ^13.4.1
   dio: ^5.11.1
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
