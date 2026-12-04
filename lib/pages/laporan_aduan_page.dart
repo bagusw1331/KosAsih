@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../logic/auth_bloc/auth_bloc.dart';
+import '../logic/auth_bloc/auth_state.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_event.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
@@ -127,12 +129,25 @@ class _LaporanAduanPageState extends State<LaporanAduanPage> {
 
     setState(() => _formError = null);
 
+    final authState = context.read<AuthBloc>().state;
+    final user = authState is AuthSuccess ? authState.user : null;
+    if (user == null || user.idUser <= 0) {
+      setState(
+        () => _formError = 'Sesi login tidak ditemukan. Silakan masuk ulang.',
+      );
+      return;
+    }
+    if (user.idKamar == null || user.idKamar! <= 0) {
+      setState(() => _formError = 'Akun ini belum terhubung ke kamar kos.');
+      return;
+    }
+
     context.read<TicketFcmBloc>().add(
       TicketCreated(
-        idUser: 2,
-        idKamar: 4,
-        kodeKamar: 'A-04',
-        namaPenghuni: 'Bagus Wihandono',
+        idUser: user.idUser,
+        idKamar: user.idKamar!,
+        kodeKamar: user.kodeKamar ?? '-',
+        namaPenghuni: user.namaUser,
         kategoriFasilitas: _selectedKategori,
         judulKomplain: judul,
         deskripsiKomplain: deskripsi,
@@ -423,23 +438,25 @@ class _LaporanAduanPageState extends State<LaporanAduanPage> {
                                                 fit: BoxFit.cover,
                                               )
                                             : (kIsWeb || _fotoFile == null
-                                                ? Container(
-                                                    width: 50,
-                                                    height: 50,
-                                                    color: const Color(
-                                                      0xFFDBEAFE,
-                                                    ),
-                                                    child: const Icon(
-                                                      Icons.image,
-                                                      color: Color(0xFF1D4ED8),
-                                                    ),
-                                                  )
-                                                : Image.file(
-                                                    _fotoFile!,
-                                                    width: 50,
-                                                    height: 50,
-                                                    fit: BoxFit.cover,
-                                                  )),
+                                                  ? Container(
+                                                      width: 50,
+                                                      height: 50,
+                                                      color: const Color(
+                                                        0xFFDBEAFE,
+                                                      ),
+                                                      child: const Icon(
+                                                        Icons.image,
+                                                        color: Color(
+                                                          0xFF1D4ED8,
+                                                        ),
+                                                      ),
+                                                    )
+                                                  : Image.file(
+                                                      _fotoFile!,
+                                                      width: 50,
+                                                      height: 50,
+                                                      fit: BoxFit.cover,
+                                                    )),
                                       ),
                                       const SizedBox(width: 10),
                                       Expanded(
