@@ -305,6 +305,49 @@ try {
         respond(200, ['user' => $user]);
     }
 
+    if ($method === 'PUT' && $path === '/api/auth/profile') {
+        $body = jsonBody();
+        $idUser = (int) $claims['sub'];
+        $nama = trim((string) ($body['nama_user'] ?? ''));
+        $noWa = trim((string) ($body['no_wa'] ?? ''));
+        $kontak = isset($body['kontak_darurat']) && trim((string) $body['kontak_darurat']) !== ''
+            ? trim((string) $body['kontak_darurat'])
+            : null;
+        $pekerjaan = isset($body['pekerjaan']) && trim((string) $body['pekerjaan']) !== ''
+            ? trim((string) $body['pekerjaan'])
+            : null;
+
+        if ($nama === '' || $noWa === '') {
+            respond(422, ['message' => 'Nama lengkap dan nomor WhatsApp wajib diisi.']);
+        }
+
+        $pdo->prepare(
+            'UPDATE kostasih_md_user
+             SET nama_user = :nama, no_wa = :wa, kontak_darurat = :darurat, pekerjaan = :kerja
+             WHERE id_user = :id'
+        )->execute([
+            'nama'    => $nama,
+            'wa'      => $noWa,
+            'darurat' => $kontak,
+            'kerja'   => $pekerjaan,
+            'id'      => $idUser,
+        ]);
+
+        $stmt = $pdo->prepare(
+            'SELECT u.id_user, u.nama_user, u.email, u.no_wa, u.kontak_darurat, u.pekerjaan,
+                    u.role, u.fcm_token, u.status_akun,
+                    h.id_kamar, k.nomor_kamar, k.lantai, h.tgl_mulai_sewa, h.tgl_selesai_sewa, h.status_sewa
+             FROM kostasih_md_user u
+             LEFT JOIN kostasih_tr_hunian h ON h.id_user = u.id_user AND h.status_sewa <> "check_out"
+             LEFT JOIN kostasih_md_kamar k ON k.id_kamar = h.id_kamar
+             WHERE u.id_user = :id
+             ORDER BY h.id_hunian DESC
+             LIMIT 1'
+        );
+        $stmt->execute(['id' => $idUser]);
+        respond(200, ['user' => $stmt->fetch()]);
+    }
+
     if ($method === 'POST' && $path === '/api/auth/reset-password') {
         $body = jsonBody();
         $email = strtolower(trim((string) ($body['email'] ?? '')));
@@ -377,6 +420,25 @@ try {
             )->fetchAll();
         }
         respond(200, ['data' => $rows]);
+    }
+
+    if ($method === 'PATCH' && preg_match('#^/api/notifikasi/(\\d+)/baca$#', $path, $m)) {
+        $idNotif = (int) $m[1];
+        $stmt = $pdo->prepare(
+            'SELECT id_notifikasi, id_user_tujuan FROM kostasih_tr_notifikasi WHERE id_notifikasi = :id LIMIT 1'
+        );
+        $stmt->execute(['id' => $idNotif]);
+        $notif = $stmt->fetch();
+        if (!$notif) {
+            respond(404, ['message' => 'Notifikasi tidak ditemukan.']);
+        }
+        if (isPenghuni($claims) && (int) $notif['id_user_tujuan'] !== (int) $claims['sub']) {
+            respond(403, ['message' => 'Akses ditolak.']);
+        }
+
+        $pdo->prepare('UPDATE kostasih_tr_notifikasi SET sudah_dibaca = 1 WHERE id_notifikasi = :id')
+            ->execute(['id' => $idNotif]);
+        respond(200, ['message' => 'Notifikasi ditandai sudah dibaca.']);
     }
 
     // ------------------------------------------------------------------------

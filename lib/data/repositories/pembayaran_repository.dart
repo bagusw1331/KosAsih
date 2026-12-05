@@ -78,7 +78,8 @@ class PembayaranRepository {
         final response = await _dioClient.dio.get<Map<String, dynamic>>(
           '/pembayaran',
         );
-        final rawList = (response.data?['data'] as List<dynamic>? ?? <dynamic>[]);
+        final rawList =
+            (response.data?['data'] as List<dynamic>? ?? <dynamic>[]);
         return rawList
             .map((e) => PembayaranModel.fromJson(e as Map<String, dynamic>))
             .toList();
@@ -238,9 +239,7 @@ class PembayaranRepository {
       try {
         final response = await _dioClient.dio.post<Map<String, dynamic>>(
           '/pembayaran/$idPembayaran/tolak',
-          data: <String, dynamic>{
-            'alasan_penolakan': alasanPenolakan.trim(),
-          },
+          data: <String, dynamic>{'alasan_penolakan': alasanPenolakan.trim()},
         );
         final updated = PembayaranModel.fromJson(
           response.data?['data'] as Map<String, dynamic>,
@@ -280,5 +279,30 @@ class PembayaranRepository {
     );
 
     return updated;
+  }
+
+  /// Mengunduh berkas e-kuitansi PDF milik tagihan yang sudah lunas.
+  Future<Uint8List> unduhKuitansiPdf(String namaFile) async {
+    if (namaFile.trim().isEmpty) {
+      throw const RepositoryException('Nama berkas e-kuitansi tidak tersedia.');
+    }
+    if (!_dioClient.isRemoteEnabled) {
+      throw const RepositoryException(
+        'Unduhan e-kuitansi memerlukan koneksi ke server API.',
+      );
+    }
+    try {
+      final response = await _dioClient.dio.get<List<int>>(
+        '/berkas/kuitansi/${Uri.encodeComponent(namaFile)}',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final bytes = response.data;
+      if (bytes == null || bytes.isEmpty) {
+        throw const RepositoryException('Berkas e-kuitansi kosong.');
+      }
+      return Uint8List.fromList(bytes);
+    } on DioException catch (e) {
+      throw RepositoryException(_dioClient.extractErrorMessage(e));
+    }
   }
 }

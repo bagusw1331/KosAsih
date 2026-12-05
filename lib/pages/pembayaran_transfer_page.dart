@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../data/models/pembayaran_model.dart';
+import '../data/repositories/pembayaran_repository.dart';
+import '../data/repositories/repository_exception.dart';
 import '../logic/payment_verify_bloc/payment_verify_bloc.dart';
 import '../logic/payment_verify_bloc/payment_verify_event.dart';
 import '../logic/payment_verify_bloc/payment_verify_state.dart';
@@ -147,6 +149,51 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
     );
   }
 
+  /// Mengunduh e-kuitansi PDF dari server dan menyimpannya melalui
+  /// dialog pilih lokasi (SAF) di Android/iOS atau dialog simpan di desktop.
+  Future<void> _unduhKuitansi(
+    BuildContext context,
+    PembayaranModel tagihan,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final namaFile =
+        tagihan.kuitansiPembayaran ??
+        'e_kuitansi_${tagihan.kodeKamar}_${tagihan.idPembayaran}.pdf';
+
+    void tampil(String pesan, {bool error = false}) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: error ? const Color(0xFFDC2626) : null,
+            content: Text(pesan),
+          ),
+        );
+    }
+
+    try {
+      tampil('Mengunduh e-kuitansi...');
+      final bytes = await PembayaranRepository().unduhKuitansiPdf(namaFile);
+      final tujuan = await FilePicker.saveFile(
+        fileName: namaFile,
+        bytes: bytes,
+        mimeType: 'application/pdf',
+        dialogTitle: 'Simpan e-kuitansi PDF',
+      );
+      if (tujuan == null) {
+        tampil('Unduhan dibatalkan.');
+        return;
+      }
+      tampil(
+        'E-kuitansi tersimpan: ${tujuan.path.isEmpty ? tujuan.toString() : tujuan.path}',
+      );
+    } on RepositoryException catch (e) {
+      tampil(e.message, error: true);
+    } catch (e) {
+      tampil('Gagal mengunduh e-kuitansi: $e', error: true);
+    }
+  }
+
   void _lihatKwitansi(BuildContext context, PembayaranModel tagihan) {
     showDialog<void>(
       context: context,
@@ -191,6 +238,14 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
             child: const Text('Tutup'),
+          ),
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _unduhKuitansi(context, tagihan);
+            },
+            icon: const Icon(Icons.download_outlined, size: 16),
+            label: const Text('Unduh PDF'),
           ),
         ],
       ),
@@ -270,10 +325,9 @@ class _PembayaranTransferPageState extends State<PembayaranTransferPage> {
             actions: [
               IconButton(
                 icon: const Icon(Icons.notifications_none),
-                onPressed: () => Navigator.of(context).pushNamed(
-                  '/papan-pengumuman',
-                  arguments: 'penghuni',
-                ),
+                onPressed: () =>
+                    Navigator.of(context)
+                        .pushNamed('/papan-pengumuman', arguments: 'penghuni'),
               ),
             ],
           ),

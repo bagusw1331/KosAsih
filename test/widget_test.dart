@@ -30,6 +30,7 @@ import 'package:kostasih_mobile/pages/pembayaran_transfer_page.dart';
 import 'package:kostasih_mobile/pages/rincian_tagihan_page.dart';
 import 'package:kostasih_mobile/pages/riwayat_tiket_page.dart';
 import 'package:kostasih_mobile/pages/laporan_aduan_page.dart';
+import 'package:kostasih_mobile/pages/notifikasi_page.dart';
 import 'package:kostasih_mobile/pages/login_page_v2.dart';
 import 'package:kostasih_mobile/pages/dashboard_pemilik_page.dart';
 import 'package:kostasih_mobile/pages/data_penghuni_page.dart';
@@ -351,42 +352,52 @@ void main() {
     expect(find.text('Selamat Datang, Bu Asih 👋'), findsOneWidget);
   });
 
-  test('upload bukti pembayaran mendukung upload berbasis bytes (Web)', () async {
-    final repo = PembayaranRepository();
-    final updated = await repo.uploadBuktiPembayaran(
-      idPembayaran: 101,
-      fileBytes: Uint8List.fromList([137, 80, 78, 71]),
-      fileName: 'bukti_qris_web.png',
-      metodePembayaran: 'QRIS',
-    );
-    expect(updated.buktiPembayaran, 'bukti_qris_web.png');
-    expect(updated.statusPembayaran, 'menunggu_verifikasi');
-  });
+  test(
+    'upload bukti pembayaran mendukung upload berbasis bytes (Web)',
+    () async {
+      final repo = PembayaranRepository();
+      final updated = await repo.uploadBuktiPembayaran(
+        idPembayaran: 101,
+        fileBytes: Uint8List.fromList([137, 80, 78, 71]),
+        fileName: 'bukti_qris_web.png',
+        metodePembayaran: 'QRIS',
+      );
+      expect(updated.buktiPembayaran, 'bukti_qris_web.png');
+      expect(updated.statusPembayaran, 'menunggu_verifikasi');
+    },
+  );
 
-  testWidgets('lonceng notifikasi di beranda penghuni tetap menjaga Mode Penghuni', (
+  testWidgets(
+    'lonceng notifikasi di beranda penghuni tetap menjaga Mode Penghuni',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(const KosAsihApp());
+      final NavigatorState navigator = tester.state<NavigatorState>(
+        find.byType(Navigator),
+      );
+
+      navigator.pushReplacementNamed(BerandaKosAsihPage.routeName);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byIcon(Icons.notifications_none));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Notifikasi'), findsOneWidget);
+      expect(find.text('Mode Penghuni'), findsOneWidget);
+      expect(find.text('Mode Pemilik'), findsNothing);
+      expect(find.text('Buat Baru'), findsNothing);
+    },
+  );
+
+  testWidgets('halaman notifikasi menampilkan riwayat notifikasi', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const KosAsihApp());
-    final NavigatorState navigator = tester.state<NavigatorState>(
-      find.byType(Navigator),
-    );
+    await _pumpWithBlocs(tester, const NotifikasiPage());
 
-    navigator.pushReplacementNamed(BerandaKosAsihPage.routeName);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byIcon(Icons.notifications_none));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Informasi & Pengumuman Terbaru'), findsOneWidget);
-    await tester.tap(find.text('Lihat Semua Pengumuman'));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Mode Penghuni'), findsOneWidget);
-    expect(find.text('Mode Pemilik'), findsNothing);
-    expect(find.text('Buat Baru'), findsNothing);
+    expect(find.text('Notifikasi'), findsOneWidget);
+    expect(find.text('Pengingat Tagihan Oktober'), findsOneWidget);
+    expect(find.text('Jadwal Teknisi AC'), findsOneWidget);
   });
 }

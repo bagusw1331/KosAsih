@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../data/models/komplain_model.dart';
 import '../data/models/pengumuman_model.dart';
 import '../logic/auth_bloc/auth_bloc.dart';
 import '../logic/auth_bloc/auth_state.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_bloc.dart';
 import '../logic/ticket_fcm_bloc/ticket_fcm_state.dart';
+import '../pages/notifikasi_page.dart';
 import '../pages/profil_penghuni_page.dart';
 
 /// Header atas seragam untuk seluruh halaman Mode Pemilik dan Mode Penghuni.
@@ -32,213 +32,15 @@ class KosAsihHeader extends StatelessWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(_height);
 
-  void _showPenghuniNotifications(
-    BuildContext context,
-    List<PengumumanModel> announcements,
-    List<KomplainModel> complaints,
-  ) {
-    final activeUpdates = complaints
-        .where(
-          (c) =>
-              c.statusKomplain != 'selesai' &&
-              (c.catatanKomplain?.trim().isNotEmpty ?? false),
-        )
-        .take(2)
-        .toList();
-
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE5E7EB),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.notifications_active_outlined,
-                      color: Color(0xFF1545C7),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text(
-                        'Informasi & Pengumuman Terbaru',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF111827),
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${announcements.length} Info',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1545C7),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                if (announcements.isEmpty && activeUpdates.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(
-                      child: Text(
-                        'Belum ada informasi terbaru saat ini.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF6B7280),
-                        ),
-                      ),
-                    ),
-                  )
-                else ...[
-                  ...announcements.take(3).map(
-                    (a) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                        radius: 16,
-                        backgroundColor: a.pinPengumuman
-                            ? const Color(0xFFFFEDD5)
-                            : const Color(0xFFEEF4FF),
-                        child: Icon(
-                          a.pinPengumuman ? Icons.push_pin : Icons.campaign,
-                          size: 16,
-                          color: a.pinPengumuman
-                              ? const Color(0xFFC2410C)
-                              : const Color(0xFF1545C7),
-                        ),
-                      ),
-                      title: Text(
-                        a.judulPengumuman,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF111827),
-                        ),
-                      ),
-                      subtitle: Text(
-                        a.isiPengumuman,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: Color(0xFF6B7280),
-                        ),
-                      ),
-                    ),
-                  ),
-                  ...activeUpdates.map(
-                    (c) => ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: const CircleAvatar(
-                        radius: 16,
-                        backgroundColor: Color(0xFFDCFCE7),
-                        child: Icon(
-                          Icons.handyman,
-                          size: 16,
-                          color: Color(0xFF15803D),
-                        ),
-                      ),
-                      title: Text(
-                        'Update Aduan: ${c.judulKomplain}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF111827),
-                        ),
-                      ),
-                      subtitle: Text(
-                        c.catatanKomplain ?? '',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: Color(0xFF6B7280),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 44,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.of(ctx).pop();
-                      if (ModalRoute.of(context)?.settings.name !=
-                          '/papan-pengumuman') {
-                        Navigator.of(context).pushNamed(
-                          '/papan-pengumuman',
-                          arguments: 'penghuni',
-                        );
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1545C7),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: const Text(
-                      'Lihat Semua Pengumuman',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final bool canPop = showBackButton ?? Navigator.of(context).canPop();
 
     List<PengumumanModel> announcements = const <PengumumanModel>[];
-    List<KomplainModel> complaints = const <KomplainModel>[];
     try {
       final ticketState = context.watch<TicketFcmBloc>().state;
       if (ticketState is TicketFcmLoaded) {
         announcements = ticketState.daftarPengumuman;
-        complaints = ticketState.daftarKomplain;
       }
     } catch (_) {
       // Aman jika widget dirender tanpa TicketFcmBloc di test terisolasi.
@@ -246,15 +48,11 @@ class KosAsihHeader extends StatelessWidget implements PreferredSizeWidget {
 
     final int effectiveBadge =
         badgeCount ?? (isPenghuni ? announcements.length : 0);
-    final VoidCallback? effectiveTap =
+    final VoidCallback effectiveTap =
         onNotificationTap ??
-        (isPenghuni
-            ? () => _showPenghuniNotifications(
-                context,
-                announcements,
-                complaints,
-              )
-            : null);
+        (() {
+          Navigator.of(context).pushNamed(NotifikasiPage.routeName);
+        });
 
     return AppBar(
       toolbarHeight: _height,
