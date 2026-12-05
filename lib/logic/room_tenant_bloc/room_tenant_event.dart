@@ -74,10 +74,7 @@ class TenantAssigned extends RoomTenantEvent {
 }
 
 class TenantMoved extends RoomTenantEvent {
-  const TenantMoved({
-    required this.idUser,
-    required this.idKamarBaru,
-  });
+  const TenantMoved({required this.idUser, required this.idKamarBaru});
 
   final int idUser;
   final int idKamarBaru;
@@ -115,4 +112,16 @@ class GuestReportCreated extends RoomTenantEvent {
   final String tglMulai;
   final String tglSelesai;
   final String? keterangan;
+}
+
+class GuestReportStatusUpdated extends RoomTenantEvent {
+  const GuestReportStatusUpdated({
+    required this.idTamu,
+    required this.statusBaru,
+  });
+
+  final int idTamu;
+
+  /// 'disetujui' | 'ditolak' | 'selesai'
+  final String statusBaru;
 }

@@ -422,7 +422,7 @@ try {
         respond(200, ['data' => $rows]);
     }
 
-    if ($method === 'PATCH' && preg_match('#^/api/notifikasi/(\\d+)/baca$#', $path, $m)) {
+    if ($method === 'PATCH' && preg_match('#^/api/notifikasi/(\d+)/baca$#', $path, $m)) {
         $idNotif = (int) $m[1];
         $stmt = $pdo->prepare(
             'SELECT id_notifikasi, id_user_tujuan FROM kostasih_tr_notifikasi WHERE id_notifikasi = :id LIMIT 1'
@@ -1242,9 +1242,118 @@ try {
         respond(200, ['data' => $row]);
     }
 
+    if ($method === 'PATCH' && preg_match('#^/api/tamu/(\d+)/status$#', $path, $m)) {
+        requireRole($claims, 'pemilik');
+        $idTamu = (int) $m[1];
+        $body = jsonBody();
+        $statusBaru = trim((string) ($body['status_izin'] ?? ''));
+
+        if (!in_array($statusBaru, ['disetujui', 'ditolak', 'selesai'], true)) {
+            respond(422, ['message' => 'Status izin harus disetujui, ditolak, atau selesai.']);
+        }
+
+        $stmt = $pdo->prepare(
+            'SELECT t.*, k.nomor_kamar, u.nama_user
+             FROM kostasih_tr_tamu_izin t
+             JOIN kostasih_md_kamar k ON k.id_kamar = t.id_kamar
+             JOIN kostasih_md_user u ON u.id_user = t.id_user
+             WHERE t.id_tamu = :id LIMIT 1'
+        );
+        $stmt->execute(['id' => $idTamu]);
+        $tamu = $stmt->fetch();
+        if (!$tamu) {
+            respond(404, ['message' => 'Laporan tamu tidak ditemukan.']);
+        }
+
+        $statusLama = (string) $tamu['status_izin'];
+        $biayaDitagihkan = 0;
+
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('UPDATE kostasih_tr_tamu_izin SET status_izin = :status WHERE id_tamu = :id')
+                ->execute(['status' => $statusBaru, 'id' => $idTamu]);
+
+            // Biaya tamu ditagihkan sekali, saat laporan pertama kali disetujui.
+            if ($statusBaru === 'disetujui'
+                && $statusLama !== 'disetujui'
+                && (int) $tamu['biaya_tamu'] > 0) {
+                $payStmt = $pdo->prepare(
+                    'SELECT id_pembayaran, biaya_tamu_pembayaran
+                     FROM kostasih_tr_pembayaran
+                     WHERE id_user = :uid AND status_pembayaran IN ("belum_bayar", "terlambat")
+                     ORDER BY id_pembayaran DESC LIMIT 1'
+                );
+                $payStmt->execute(['uid' => (int) $tamu['id_user']]);
+                $tagihan = $payStmt->fetch();
+                if ($tagihan) {
+                    $pdo->prepare(
+                        'UPDATE kostasih_tr_pembayaran
+                         SET biaya_tamu_pembayaran = :biaya
+                         WHERE id_pembayaran = :id'
+                    )->execute([
+                        'biaya' => (int) $tagihan['biaya_tamu_pembayaran'] + (int) $tamu['biaya_tamu'],
+                        'id'    => (int) $tagihan['id_pembayaran'],
+                    ]);
+                    $biayaDitagihkan = (int) $tamu['biaya_tamu'];
+                }
+            }
+
+            $labelStatus = $statusBaru === 'disetujui'
+                ? 'disetujui'
+                : ($statusBaru === 'ditolak' ? 'ditolak' : 'selesai');
+            $pdo->prepare(
+                'INSERT INTO kostasih_tr_notifikasi (id_user_tujuan, judul, pesan, tipe, target_id)
+                 VALUES (:uid, :judul, :pesan, "tamu", :tid)'
+            )->execute([
+                'uid'   => (int) $tamu['id_user'],
+                'judul' => 'Laporan Tamu ' . ucfirst($labelStatus),
+                'pesan' => 'Laporan ' . ($tamu['jenis_laporan'] === 'tamu_menginap' ? 'tamu menginap' : 'izin mudik')
+                    . ' kamar ' . $tamu['nomor_kamar'] . ' telah ' . $labelStatus . ' oleh pengelola.',
+                'tid'   => $idTamu,
+            ]);
+
+            $pdo->commit();
+        } catch (Throwable $txErr) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $txErr;
+        }
+
+        $stmt->execute(['id' => $idTamu]);
+        respond(200, [
+            'message'           => 'Status laporan tamu diperbarui.',
+            'data'              => $stmt->fetch(),
+            'biaya_ditagihkan'  => $biayaDitagihkan,
+            'catatan'           => $biayaDitagihkan === 0 && (int) $tamu['biaya_tamu'] > 0
+                ? 'Tidak ada tagihan berjalan yang bisa ditambah biaya (tagihan mungkin sudah menunggu verifikasi/lunas). Biaya tamu tetap tercatat pada laporan.'
+                : null,
+        ]);
+    }
+
     if ($method === 'POST' && preg_match('#^/api/penghuni/(\d+)/checkout$#', $path, $m)) {
         requireRole($claims, 'pemilik');
         $idUser = (int) $m[1];
+
+        $tagihanStmt = $pdo->prepare(
+            'SELECT COUNT(*) AS jumlah,
+                    COALESCE(SUM(nominal_pembayaran + biaya_tamu_pembayaran + denda_pembayaran), 0) AS total
+             FROM kostasih_tr_pembayaran
+             WHERE id_user = :uid
+               AND status_pembayaran IN ("belum_bayar", "terlambat", "menunggu_verifikasi")'
+        );
+        $tagihanStmt->execute(['uid' => $idUser]);
+        $tagihan = $tagihanStmt->fetch();
+        if ((int) $tagihan['jumlah'] > 0) {
+            respond(409, [
+                'message' => 'Check-out ditolak: masih ada ' . (int) $tagihan['jumlah']
+                    . ' tagihan belum lunas sebesar ' . formatRupiahText((int) $tagihan['total'])
+                    . '. Selesaikan pembayaran atau tolak bukti bayar terlebih dahulu.',
+                'tagihan_belum_lunas' => (int) $tagihan['jumlah'],
+                'total_tagihan'       => (int) $tagihan['total'],
+            ]);
+        }
+
         $stmt = $pdo->prepare('SELECT id_kamar FROM kostasih_tr_hunian WHERE id_user = :uid AND status_sewa <> "check_out" LIMIT 1');
         $stmt->execute(['uid' => $idUser]);
         $hunian = $stmt->fetch();

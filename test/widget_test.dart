@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:kostasih_mobile/data/models/user_model.dart';
 import 'package:kostasih_mobile/data/repositories/pembayaran_repository.dart';
+import 'package:kostasih_mobile/data/repositories/repository_exception.dart';
+import 'package:kostasih_mobile/data/repositories/room_tenant_repository.dart';
 import 'package:kostasih_mobile/data/services/session_storage_service.dart';
 import 'package:kostasih_mobile/logic/auth_bloc/auth_bloc.dart';
 import 'package:kostasih_mobile/logic/auth_bloc/auth_event.dart';
@@ -399,5 +401,13 @@ void main() {
     expect(find.text('Notifikasi'), findsOneWidget);
     expect(find.text('Pengingat Tagihan Oktober'), findsOneWidget);
     expect(find.text('Jadwal Teknisi AC'), findsOneWidget);
+  });
+
+  test('updateStatusTamu menolak status di luar daftar izin', () async {
+    final repo = RoomTenantRepository();
+    await expectLater(
+      repo.updateStatusTamu(idTamu: 1, statusBaru: 'ngawur'),
+      throwsA(isA<RepositoryException>()),
+    );
   });
 }

@@ -56,6 +56,40 @@ class TamuModel {
     );
   }
 
+  TamuModel copyWith({
+    int? idTamu,
+    int? idUser,
+    int? idKamar,
+    String? jenisLaporan,
+    String? namaTamu,
+    int? jumlahTamu,
+    int? lamaMenginapMalam,
+    int? biayaTamu,
+    String? tglMulai,
+    String? tglSelesai,
+    String? keterangan,
+    String? statusIzin,
+    String? kodeKamar,
+    String? namaPenghuni,
+  }) {
+    return TamuModel(
+      idTamu: idTamu ?? this.idTamu,
+      idUser: idUser ?? this.idUser,
+      idKamar: idKamar ?? this.idKamar,
+      jenisLaporan: jenisLaporan ?? this.jenisLaporan,
+      namaTamu: namaTamu ?? this.namaTamu,
+      jumlahTamu: jumlahTamu ?? this.jumlahTamu,
+      lamaMenginapMalam: lamaMenginapMalam ?? this.lamaMenginapMalam,
+      biayaTamu: biayaTamu ?? this.biayaTamu,
+      tglMulai: tglMulai ?? this.tglMulai,
+      tglSelesai: tglSelesai ?? this.tglSelesai,
+      keterangan: keterangan ?? this.keterangan,
+      statusIzin: statusIzin ?? this.statusIzin,
+      kodeKamar: kodeKamar ?? this.kodeKamar,
+      namaPenghuni: namaPenghuni ?? this.namaPenghuni,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'id_tamu': idTamu,

@@ -23,7 +23,8 @@ class DataPenghuniPage extends StatefulWidget {
 class _DataPenghuniPageState extends State<DataPenghuniPage> {
   final TextEditingController _searchController = TextEditingController();
   int _tabIndex = 0; // 0 = Daftar Penghuni, 1 = Laporan Tamu & Mudik
-  int _filterIndex = 0; // 0 = Semua, 1 = Lantai 1, 2 = Lantai 2, 3 = Ada Catatan
+  int _filterIndex =
+      0; // 0 = Semua, 1 = Lantai 1, 2 = Lantai 2, 3 = Ada Catatan
 
   @override
   void initState() {
@@ -284,9 +285,18 @@ class _DataPenghuniPageState extends State<DataPenghuniPage> {
                               ),
                             ),
                             items: const [
-                              DropdownMenuItem(value: 1, child: Text('1 Bulan')),
-                              DropdownMenuItem(value: 3, child: Text('3 Bulan')),
-                              DropdownMenuItem(value: 6, child: Text('6 Bulan')),
+                              DropdownMenuItem(
+                                value: 1,
+                                child: Text('1 Bulan'),
+                              ),
+                              DropdownMenuItem(
+                                value: 3,
+                                child: Text('3 Bulan'),
+                              ),
+                              DropdownMenuItem(
+                                value: 6,
+                                child: Text('6 Bulan'),
+                              ),
                               DropdownMenuItem(
                                 value: 12,
                                 child: Text('12 Bulan'),
@@ -1163,7 +1173,9 @@ class _DataPenghuniPageState extends State<DataPenghuniPage> {
                   ] else ...[
                     const SizedBox(height: 4),
                     if (filteredGuests.isEmpty)
-                      _buildEmptyState('Belum ada laporan tamu atau izin mudik.')
+                      _buildEmptyState(
+                        'Belum ada laporan tamu atau izin mudik.',
+                      )
                     else
                       ...filteredGuests.map(
                         (report) => Padding(
@@ -1437,11 +1449,7 @@ class _DataPenghuniPageState extends State<DataPenghuniPage> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Icon(
-                      Icons.phone,
-                      size: 13,
-                      color: Color(0xFF6B7280),
-                    ),
+                    const Icon(Icons.phone, size: 13, color: Color(0xFF6B7280)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1667,8 +1675,64 @@ class _DataPenghuniPageState extends State<DataPenghuniPage> {
                 style: const TextStyle(fontSize: 11, color: Color(0xFF374151)),
               ),
             ),
+          if (report.statusIzin == 'menunggu') ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _ubahStatusTamu(report, 'ditolak'),
+                    icon: const Icon(Icons.close, size: 15),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFB91C1C),
+                      side: const BorderSide(color: Color(0xFFFECACA)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    label: const Text(
+                      'Tolak',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _ubahStatusTamu(report, 'disetujui'),
+                    icon: const Icon(Icons.check, size: 15),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF15803D),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    label: const Text(
+                      'Setujui',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
+    );
+  }
+
+  /// Mengubah status laporan tamu/mudik dari sisi pemilik.
+  void _ubahStatusTamu(TamuModel report, String statusBaru) {
+    context.read<RoomTenantBloc>().add(
+      GuestReportStatusUpdated(idTamu: report.idTamu, statusBaru: statusBaru),
     );
   }
 

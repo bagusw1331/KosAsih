@@ -27,8 +27,7 @@ class RoomTenantRepository {
         'Lemari Pakaian',
       ],
       statusKamar: 'siap_huni',
-      catatanKondisi:
-          'Siap Huni: Bersih & Kunci Tersedia di Kantor (Tidak ada kerusakan fisik).',
+      catatanKondisi: 'Siap Huni: Bersih & Kunci Tersedia di Kantor (Tidak ada kerusakan fisik).',
     ),
     const KamarModel(
       idKamar: 9,
@@ -44,8 +43,7 @@ class RoomTenantRepository {
         'Wi-Fi',
       ],
       statusKamar: 'siap_huni',
-      catatanKondisi:
-          'Siap Huni: Sirkulasi Udara Bagus, Jendela Menghadap Taman & Kolam Ikan.',
+      catatanKondisi: 'Siap Huni: Sirkulasi Udara Bagus, Jendela Menghadap Taman & Kolam Ikan.',
     ),
     const KamarModel(
       idKamar: 4,
@@ -55,8 +53,7 @@ class RoomTenantRepository {
       hargaSewa: 1200000,
       fasilitas: ['AC', 'KM Dalam', 'Kasur Springbed', 'Wi-Fi'],
       statusKamar: 'terisi',
-      catatanKondisi:
-          'AC Tidak Dingin & Menetes ke lantai. Teknisi AC dijadwalkan datang hari ini pukul 14.00 WIB.',
+      catatanKondisi: 'AC Tidak Dingin & Menetes ke lantai. Teknisi AC dijadwalkan datang hari ini pukul 14.00 WIB.',
       namaPenghuni: 'Dimas Bagus',
       tglSelesaiSewa: 'S.d Jan 2027',
       adaKomplainAktif: true,
@@ -76,8 +73,7 @@ class RoomTenantRepository {
         'Balkon Luar',
       ],
       statusKamar: 'terisi',
-      catatanKondisi:
-          'Kondisi Prima: Seluruh fasilitas dan kelistrikan berfungsi dengan normal.',
+      catatanKondisi: 'Kondisi Prima: Seluruh fasilitas dan kelistrikan berfungsi dengan normal.',
       namaPenghuni: 'Sarah Kartika',
       tglSelesaiSewa: 'S.d Nov 2026',
     ),
@@ -161,7 +157,13 @@ class RoomTenantRepository {
     ),
   ];
 
-  Future<({List<KamarModel> rooms, List<UserModel> tenants, List<TamuModel> guestReports})>
+  Future<
+    ({
+      List<KamarModel> rooms,
+      List<UserModel> tenants,
+      List<TamuModel> guestReports,
+    })
+  >
   fetchAll() async {
     if (_dioClient.isRemoteEnabled) {
       try {
@@ -539,6 +541,42 @@ class RoomTenantRepository {
         }
       }
     }
+  }
+
+  /// Pemilik menyetujui, menolak, atau menyelesaikan laporan tamu/mudik.
+  Future<TamuModel> updateStatusTamu({
+    required int idTamu,
+    required String statusBaru,
+  }) async {
+    if (!const ['disetujui', 'ditolak', 'selesai'].contains(statusBaru)) {
+      throw const RepositoryException('Status laporan tamu tidak valid.');
+    }
+
+    if (_dioClient.isRemoteEnabled) {
+      try {
+        final response = await _dioClient.dio.patch<Map<String, dynamic>>(
+          '/tamu/$idTamu/status',
+          data: <String, dynamic>{'status_izin': statusBaru},
+        );
+        final body = response.data ?? <String, dynamic>{};
+        final data = body['data'];
+        if (data is Map<String, dynamic>) {
+          return TamuModel.fromJson(data);
+        }
+        throw const RepositoryException('Respons status tamu tidak valid.');
+      } on DioException catch (e) {
+        throw RepositoryException(_dioClient.extractErrorMessage(e));
+      }
+    }
+
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final idx = _guestReports.indexWhere((t) => t.idTamu == idTamu);
+    if (idx == -1) {
+      throw const RepositoryException('Laporan tamu tidak ditemukan.');
+    }
+    final updated = _guestReports[idx].copyWith(statusIzin: statusBaru);
+    _guestReports[idx] = updated;
+    return updated;
   }
 
   Future<TamuModel> createGuestReport({
